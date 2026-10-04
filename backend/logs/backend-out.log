@@ -18,3 +18,72 @@
 2026-05-23 17:29:44: Server started at ٢٣‏/٥‏/٢٠٢٦، ٥:٢٩:٤٤ م on port 5000
 2026-05-24 04:01:22: ◇ injected env (3) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
 2026-05-24 04:01:24: Server started at ٢٤‏/٥‏/٢٠٢٦، ٤:٠١:٢٤ ص on port 5000
+2026-06-02 17:37:27: ◇ injected env (3) from .env // tip: ⌘ override existing { override: true }
+2026-06-02 17:37:30: Server started at 6/2/2026, 5:37:30 PM on port 5000
+2026-06-02 17:40:45: ◇ injected env (3) from .env // tip: ⌘ override existing { override: true }
+2026-06-02 17:40:47: Server started at 6/2/2026, 5:40:47 PM on port 5000
+2026-06-02 17:47:57: ◇ injected env (3) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+2026-06-02 17:47:59: Server started at 6/2/2026, 5:47:58 PM on port 5000
+2026-06-02 19:17:12: ◇ injected env (3) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+2026-06-02 19:18:11: ◇ injected env (3) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+2026-06-02 19:18:18: Server started at 6/2/2026, 7:18:18 PM on port 5000
+2026-06-02 19:21:14: ◇ injected env (3) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+2026-06-02 19:21:15: Server started at 6/2/2026, 7:21:15 PM on port 5000
+2026-06-02 19:26:02: ◇ injected env (3) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+2026-06-02 19:26:03: Server started at 6/2/2026, 7:26:03 PM on port 5000
+2026-06-02 19:32:03: ◇ injected env (3) from .env // tip: ⌘ enable debugging { debug: true }
+2026-06-02 19:32:04: Server started at 6/2/2026, 7:32:04 PM on port 5000
+2026-06-02 19:32:05: ◇ injected env (3) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+2026-06-02 19:32:05: Server started at 6/2/2026, 7:32:05 PM on port 5000
+2026-06-02 19:55:52: ◇ injected env (3) from .env // tip: ⌘ suppress logs { quiet: true }
+2026-06-02 19:55:56: Server started at 6/2/2026, 7:55:56 PM on port 5000
+2026-06-02 20:04:47: ◇ injected env (3) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+2026-06-02 20:04:48: Server started at 6/2/2026, 8:04:48 PM on port 5000
+2026-06-02 20:09:53: ◇ injected env (3) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+2026-06-02 20:09:54: Server started at 6/2/2026, 8:09:54 PM on port 5000
+2026-06-02 20:25:51: ◇ injected env (3) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+2026-06-02 20:25:52: Server started at 6/2/2026, 8:25:51 PM on port 5000
+2026-06-02 22:01:44: ◇ injected env (3) from .env // tip: ⌘ enable debugging { debug: true }
+2026-06-02 22:01:54: Server started at 6/2/2026, 10:01:53 PM on port 5000
+2026-06-02 22:02:23: ◇ injected env (3) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+2026-06-02 22:02:24: Server started at 6/2/2026, 10:02:24 PM on port 5000
+2026-06-03 17:07:35: ◇ injected env (3) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+2026-06-03 17:07:40: Server started at 6/3/2026, 5:07:40 PM on port 5000
+2026-06-03 17:08:15: ◇ injected env (3) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+2026-06-03 17:08:16: Server started at 6/3/2026, 5:08:16 PM on port 5000
+2026-06-04 03:30:20: ◇ injected env (3) from .env // tip: ⌘ override existing { override: true }
+2026-06-04 03:30:21: Server started at 6/4/2026, 3:30:21 AM on port 5000
+2026-06-04 19:19:09: ◇ injected env (3) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+2026-06-04 19:19:15: Server started at 6/4/2026, 7:19:14 PM on port 5000
+2026-06-05 00:51:18: ◇ injected env (3) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+2026-06-05 00:51:28: Server started at 6/5/2026, 12:51:27 AM on port 5000
+2026-06-05 18:54:25: ◇ injected env (3) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+2026-06-05 18:54:34: Server started at 6/5/2026, 6:54:34 PM on port 5000
+2026-06-05 18:55:48: ◇ injected env (3) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+2026-06-05 18:55:50: Server started at 6/5/2026, 6:55:50 PM on port 5000
+2026-06-05 21:09:15: ◇ injected env (3) from .env // tip: ⌘ enable debugging { debug: true }
+2026-06-05 21:09:25: Server started at 6/5/2026, 9:09:24 PM on port 5000
+2026-06-05 21:28:53: ◇ injected env (3) from .env // tip: ⌘ enable debugging { debug: true }
+2026-06-05 21:29:03: Server started at 6/5/2026, 9:29:03 PM on port 5000
+2026-06-05 22:22:32: ◇ injected env (3) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+2026-06-05 22:22:41: Server started at 6/5/2026, 10:22:41 PM on port 5000
+2026-06-05 22:31:38: ◇ injected env (3) from .env // tip: ⌘ override existing { override: true }
+2026-06-05 22:31:48: Server started at 6/5/2026, 10:31:47 PM on port 5000
+2026-06-05 22:32:40: ◇ injected env (3) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+2026-06-05 22:32:42: Server started at 6/5/2026, 10:32:42 PM on port 5000
+2026-06-06 19:19:18: ◇ injected env (3) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+2026-06-06 19:19:24: Server started at 6/6/2026, 7:19:24 PM on port 5000
+2026-06-06 20:58:57: ◇ injected env (3) from .env // tip: ⌘ override existing { override: true }
+2026-06-06 20:59:06: Server started at 6/6/2026, 8:59:06 PM on port 5000
+2026-06-06 21:13:47: ◇ injected env (3) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+2026-06-06 21:13:56: Server started at 6/6/2026, 9:13:56 PM on port 5000
+2026-06-06 22:06:56: ◇ injected env (3) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+2026-06-06 22:07:06: Server started at 6/6/2026, 10:07:05 PM on port 5000
+2026-06-07 18:38:31: ◇ injected env (3) from .env // tip: ⌘ override existing { override: true }
+2026-06-07 18:38:35: Server started at 6/7/2026, 6:38:35 PM on port 5000
+2026-06-08 20:15:28: ◇ injected env (3) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+2026-06-08 20:15:37: Server started at 6/8/2026, 8:15:37 PM on port 5000
+2026-06-09 20:16:31: ◇ injected env (3) from .env // tip: ⌘ enable debugging { debug: true }
+2026-06-09 20:16:43: Server started at 6/9/2026, 8:16:42 PM on port 5000
+2026-10-04 07:58:57: ◇ injected env (3) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+2026-10-04 07:59:05: Server started at 10/4/2026, 7:59:04 AM on port 5000
