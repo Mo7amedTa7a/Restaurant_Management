@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
 import {
   Package,
@@ -24,7 +24,13 @@ import {
   Wallet,
   Play,
   Square,
-  Activity
+  Activity,
+  Download,
+  FileSpreadsheet,
+  Contact,
+  Gift,
+  CheckCircle2,
+  Layers
 } from 'lucide-react';
 
 
@@ -33,6 +39,14 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import MainLayout from '../layouts/MainLayout';
 import { useAlert } from '../context/AlertContext';
+import {
+  prepareCustomerContacts,
+  buildVcfContent,
+  buildGoogleCsvContent,
+  splitIntoBatches,
+  formatContactDisplayName,
+  triggerFileDownload
+} from '../utils/exportContacts';
 
 const Dashboard = () => {
   const navigate = useNavigate();
@@ -79,7 +93,8 @@ const Dashboard = () => {
   const [productForm, setProductForm] = useState({
     name: '',
     price: '',
-    category_id: ''
+    category_id: '',
+    description: ''
   });
 
   useEffect(() => {
@@ -116,8 +131,8 @@ const Dashboard = () => {
         axios.get('http://localhost:5000/api/customers/birthdays'),
         axios.get('http://localhost:5000/api/customers')
       ]);
-      setProducts(prodRes.data);
-      setCategories(catRes.data);
+      setProducts(prodRes.data.filter(p => p.is_active !== 0));
+      setCategories(catRes.data.filter(c => c.is_active !== 0));
       setBirthdays(birthRes.data);
       setCustomersCount(custRes.data.length);
     } catch (err) {
@@ -136,7 +151,7 @@ const Dashboard = () => {
         showAlert('تم إضافة المنتج بنجاح', 'success');
       }
       setIsProductModalOpen(false);
-      setProductForm({ name: '', price: '', category_id: '' });
+      setProductForm({ name: '', price: '', category_id: '', description: '' });
       setEditingProduct(null);
       fetchData();
     } catch (err) {
@@ -194,7 +209,7 @@ const Dashboard = () => {
               </div>
               {activeTab === 'products' && (
                 <button
-                  onClick={() => { setEditingProduct(null); setIsProductModalOpen(true); }}
+                  onClick={() => { setEditingProduct(null); setProductForm({ name: '', price: '', category_id: '', description: '' }); setIsProductModalOpen(true); }}
                   className="bg-fomo-orange hover:bg-orange-600 text-white px-5 md:px-8 py-2.5 md:py-4 rounded-xl md:rounded-2xl flex items-center justify-center gap-2 md:gap-3 font-black shadow-lg shadow-fomo-orange/30 transition-all active:scale-95 text-sm md:text-base"
                 >
                   <Plus size={20} /> <span className="whitespace-nowrap">إضافة منتج</span>
@@ -294,7 +309,12 @@ const Dashboard = () => {
                             <div className="w-9 h-9 md:w-12 md:h-12 bg-fomo-orange/10 rounded-lg md:rounded-xl flex items-center justify-center text-fomo-orange font-black text-base md:text-xl shrink-0">
                               {p.name ? p.name[0] : '?'}
                             </div>
-                            <span className="font-black text-zinc-900 dark:text-white text-sm md:text-base">{p.name}</span>
+                            <div>
+                              <span className="font-black text-zinc-900 dark:text-white text-sm md:text-base block">{p.name}</span>
+                              {p.description && (
+                                <span className="text-[11px] font-bold text-zinc-400 block mt-0.5">{p.description}</span>
+                              )}
+                            </div>
                           </div>
                         </td>
                         <td className="px-4 md:px-8 py-3 md:py-5 text-zinc-600 dark:text-zinc-400 font-bold text-xs md:text-sm">{p.category_name}</td>
@@ -302,7 +322,7 @@ const Dashboard = () => {
                           {typeof p.price === 'number' ? p.price.toFixed(2) : p.price} ج.م
                         </td>
                         <td className="px-4 md:px-8 py-3 md:py-5 text-left">
-                          <button onClick={() => { setEditingProduct(p); setProductForm(p); setIsProductModalOpen(true); }} className="p-1.5 md:p-2 text-zinc-400 hover:text-blue-600 transition-colors">
+                          <button onClick={() => { setEditingProduct(p); setProductForm({ name: p.name || '', price: p.price ?? '', category_id: p.category_id || '', description: p.description || '' }); setIsProductModalOpen(true); }} className="p-1.5 md:p-2 text-zinc-400 hover:text-blue-600 transition-colors">
                             <Edit2 size={18} />
                           </button>
                           <button onClick={() => deleteProduct(p.id)} className="p-1.5 md:p-2 text-zinc-400 hover:text-red-600 transition-colors">
@@ -377,6 +397,16 @@ const Dashboard = () => {
                     {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
                 </div>
+                <div>
+                  <label className="block text-xs md:text-sm font-bold text-zinc-500 dark:text-zinc-400 mb-1.5 md:mb-2">المكونات / الوصف (اختياري)</label>
+                  <input
+                    type="text"
+                    placeholder="مثال: فراخ، بطاطس، صوص رانش"
+                    className="w-full bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl md:rounded-2xl py-2.5 md:py-3 px-3 md:px-4 outline-none focus:border-fomo-orange transition-all text-sm"
+                    value={productForm.description || ''}
+                    onChange={(e) => setProductForm({ ...productForm, description: e.target.value })}
+                  />
+                </div>
               </div>
 
               <button
@@ -440,7 +470,7 @@ const OrdersContent = ({ searchTerm, user }) => {
         axios.get('http://localhost:5000/api/products')
       ]);
       setOrders(orderRes.data);
-      setProducts(prodRes.data);
+      setProducts(prodRes.data.filter(p => p.is_active !== 0));
 
       // Fetch shift status separately so any shift error doesn't prevent orders from loading
       try {
@@ -1094,8 +1124,14 @@ const OrdersContent = ({ searchTerm, user }) => {
 
 
 const CustomersContent = ({ birthdays, searchTerm }) => {
+  const { showAlert } = useAlert();
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [contactPrefix, setContactPrefix] = useState('عميل فومو');
+  const [batchSize, setBatchSize] = useState(0); // 0 = all in one file
+  const [exportOnlyFiltered, setExportOnlyFiltered] = useState(false);
+  const [downloadedBatches, setDownloadedBatches] = useState({});
 
   useEffect(() => {
     const fetchCustomers = async () => {
@@ -1120,10 +1156,88 @@ const CustomersContent = ({ birthdays, searchTerm }) => {
     return age;
   };
 
-  const filteredCustomers = customers.filter(c =>
+  const filteredCustomers = useMemo(() => customers.filter(c =>
     (c.customer_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
     (c.customer_phone || '').includes(searchTerm)
+  ), [customers, searchTerm]);
+
+  const allContactsData = useMemo(
+    () => prepareCustomerContacts(customers),
+    [customers]
   );
+
+  const filteredContactsData = useMemo(
+    () => (searchTerm.trim() ? prepareCustomerContacts(filteredCustomers) : allContactsData),
+    [filteredCustomers, searchTerm, allContactsData]
+  );
+
+  const { contacts: preparedContacts, stats: contactStats } =
+    (searchTerm.trim() && exportOnlyFiltered) ? filteredContactsData : allContactsData;
+
+  const exportBatches = useMemo(
+    () => splitIntoBatches(preparedContacts, batchSize),
+    [preparedContacts, batchSize]
+  );
+
+  const handleOpenExportModal = () => {
+    setExportOnlyFiltered(false);
+    setDownloadedBatches({});
+    setIsExportModalOpen(true);
+  };
+
+  const getDateTag = () => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  };
+
+  const handleDownloadBatch = (batch, format = 'vcf') => {
+    if (!batch || batch.items.length === 0) {
+      showAlert('لا توجد أرقام هواتف صالحة للتصدير', 'error');
+      return;
+    }
+
+    const isMulti = exportBatches.length > 1;
+    const dateTag = getDateTag();
+    const partSuffix = isMulti ? `-part${batch.index}-(${batch.start}-${batch.end})` : `-${batch.items.length}`;
+
+    if (format === 'vcf') {
+      const vcf = buildVcfContent(batch.items, {
+        prefix: contactPrefix,
+        startIndex: batch.start,
+        org: 'FOMO',
+      });
+      triggerFileDownload(
+        vcf,
+        `fomo-customers${partSuffix}-${dateTag}.vcf`,
+        'text/vcard;charset=utf-8'
+      );
+    } else {
+      const csv = buildGoogleCsvContent(batch.items, {
+        prefix: contactPrefix,
+        startIndex: batch.start,
+        groupName: contactPrefix.trim() || 'عملاء فومو',
+      });
+      triggerFileDownload(
+        csv,
+        `fomo-customers${partSuffix}-${dateTag}.csv`,
+        'text/csv;charset=utf-8'
+      );
+    }
+
+    setDownloadedBatches(prev => ({ ...prev, [`${format}-${batch.index}`]: true }));
+
+    if (!isMulti) {
+      showAlert(
+        format === 'vcf'
+          ? `تم تحميل ملف جهات الاتصال (.vcf) بنجاح بعدد ${batch.items.length} عميل جاهز للاستيراد.`
+          : `تم تحميل ملف Excel / Google CSV بنجاح بعدد ${batch.items.length} عميل.`,
+        'success'
+      );
+    }
+  };
 
   if (loading) return <div className="py-20 text-center text-zinc-400 font-bold">جاري تحميل البيانات...</div>;
 
@@ -1170,52 +1284,299 @@ const CustomersContent = ({ birthdays, searchTerm }) => {
 
       {/* Full Customer List */}
       <div className="bg-white dark:bg-zinc-900/20 rounded-[32px] shadow-sm border border-zinc-100 dark:border-zinc-800 overflow-hidden">
-        <div className="p-8 border-b border-zinc-50 dark:border-zinc-800 flex items-center gap-4">
-          <div className="bg-fomo-orange/10 p-3 rounded-xl text-fomo-orange"><Users size={24} /></div>
-          <h3 className="text-2xl font-black text-zinc-900 dark:text-white">قائمة العملاء</h3>
+        <div className="p-6 md:p-8 border-b border-zinc-50 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="bg-fomo-orange/10 p-3 rounded-xl text-fomo-orange"><Users size={24} /></div>
+            <div>
+              <h3 className="text-2xl font-black text-zinc-900 dark:text-white">قائمة العملاء</h3>
+              <p className="text-xs font-bold text-zinc-400 mt-0.5">
+                إجمالي المسجلين: {customers.length} • أرقام صالحة بدون تكرار: {allContactsData.stats.validCount}
+              </p>
+            </div>
+          </div>
+
+          <button
+            onClick={handleOpenExportModal}
+            disabled={customers.length === 0}
+            className="flex items-center justify-center gap-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-5 py-3 rounded-2xl font-black text-sm shadow-lg shadow-emerald-600/20 transition-all active:scale-95 cursor-pointer"
+          >
+            <Contact size={18} />
+            <span>تصدير جهات الاتصال (VCF)</span>
+          </button>
         </div>
-        <table className="w-full text-right">
-          <thead className="bg-zinc-50/50 dark:bg-zinc-800/30 text-zinc-400 text-sm font-black uppercase">
-            <tr>
-              <th className="px-8 py-5">الاسم</th>
-              <th className="px-8 py-5">رقم الهاتف</th>
-              <th className="px-6 py-5">تاريخ الميلاد</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-            {filteredCustomers.map((c, idx) => (
-              <tr key={idx} className="hover:bg-zinc-50 dark:hover:bg-zinc-900/40 transition-all">
-                <td className="px-8 py-5">
-                  <div className="flex items-center gap-4">
-                    <div className="w-10 h-10 bg-zinc-100 dark:bg-zinc-800 rounded-full flex items-center justify-center text-zinc-400 font-black">
-                      {c.customer_name ? c.customer_name[0] : '?'}
-                    </div>
-                    <span className="font-black text-zinc-900 dark:text-white">{c.customer_name || 'عميل غير مسجل'}</span>
-                  </div>
-                </td>
-                <td className="px-8 py-5 font-bold text-zinc-600 dark:text-zinc-400">
-                  {c.customer_phone ? (
-                    <a
-                      href={`https://wa.me/${c.customer_phone.replace(/\D/g, '').startsWith('01') ? '2' + c.customer_phone.replace(/\D/g, '') : c.customer_phone.replace(/\D/g, '')}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="hover:text-fomo-orange transition-colors flex items-center gap-2"
-                    >
-                      <Phone size={14} /> {c.customer_phone}
-                    </a>
-                  ) : '---'}
-                </td>
-                <td className="px-8 py-5 font-bold text-zinc-600 dark:text-zinc-400">{c.customer_birthday || '---'}</td>
-              </tr>
-            ))}
-            {filteredCustomers.length === 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-right">
+            <thead className="bg-zinc-50/50 dark:bg-zinc-800/30 text-zinc-400 text-sm font-black uppercase">
               <tr>
-                <td colSpan="3" className="px-8 py-20 text-center text-zinc-400 font-bold">لا يوجد نتائج للبحث</td>
+                <th className="px-8 py-5">الاسم</th>
+                <th className="px-8 py-5">رقم الهاتف</th>
+                <th className="px-6 py-5">تاريخ الميلاد</th>
               </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+              {filteredCustomers.map((c, idx) => (
+                <tr key={idx} className="hover:bg-zinc-50 dark:hover:bg-zinc-900/40 transition-all">
+                  <td className="px-8 py-5">
+                    <div className="flex items-center gap-4">
+                      <div className="w-10 h-10 bg-zinc-100 dark:bg-zinc-800 rounded-full flex items-center justify-center text-zinc-400 font-black">
+                        {c.customer_name ? c.customer_name[0] : '?'}
+                      </div>
+                      <span className="font-black text-zinc-900 dark:text-white">{c.customer_name || 'عميل غير مسجل'}</span>
+                    </div>
+                  </td>
+                  <td className="px-8 py-5 font-bold text-zinc-600 dark:text-zinc-400">
+                    {c.customer_phone ? (
+                      <a
+                        href={`https://wa.me/${c.customer_phone.replace(/\D/g, '').startsWith('01') ? '2' + c.customer_phone.replace(/\D/g, '') : c.customer_phone.replace(/\D/g, '')}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="hover:text-fomo-orange transition-colors flex items-center gap-2"
+                      >
+                        <Phone size={14} /> {c.customer_phone}
+                      </a>
+                    ) : '---'}
+                  </td>
+                  <td className="px-8 py-5 font-bold text-zinc-600 dark:text-zinc-400">{c.customer_birthday || '---'}</td>
+                </tr>
+              ))}
+              {filteredCustomers.length === 0 && (
+                <tr>
+                  <td colSpan="3" className="px-8 py-20 text-center text-zinc-400 font-bold">لا يوجد نتائج للبحث</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
+
+      {/* Export Contacts Modal (VCF / CSV) */}
+      {isExportModalOpen && (
+        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div
+            className="fixed inset-0 bg-black/50 backdrop-blur-sm"
+            onClick={() => setIsExportModalOpen(false)}
+          ></div>
+
+          <div
+            className="bg-white dark:bg-zinc-900 w-full max-w-xl rounded-[32px] shadow-2xl border border-zinc-100 dark:border-zinc-800 overflow-hidden relative z-10 max-h-[90vh] flex flex-col"
+            dir="rtl"
+          >
+            {/* Header */}
+            <div className="p-6 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 p-3 rounded-2xl">
+                  <Contact size={24} />
+                </div>
+                <div>
+                  <h3 className="text-xl font-black text-zinc-900 dark:text-white">تصدير جهات اتصال العملاء</h3>
+                  <p className="text-xs font-bold text-zinc-400">للاستيراد على الموبايل أو Google Contacts وعمل جروب واتساب</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsExportModalOpen(false)}
+                className="p-2 rounded-xl text-zinc-400 hover:text-zinc-700 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="p-6 space-y-5 overflow-y-auto">
+              {/* Stats summary */}
+              <div className="bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900/60 rounded-2xl p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400">جهات اتصال جاهزة للتصدير (بكود +2 بدون تكرار)</p>
+                    <p className="text-3xl font-black text-emerald-700 dark:text-emerald-300 mt-1">
+                      {contactStats.validCount} <span className="text-sm font-bold">رقم صالح</span>
+                    </p>
+                  </div>
+                  <CheckCircle2 size={36} className="text-emerald-500/60 shrink-0" />
+                </div>
+
+                {(contactStats.duplicateCount > 0 || contactStats.noPhoneCount > 0 || contactStats.invalidCount > 0) && (
+                  <div className="flex flex-wrap gap-2 mt-3 pt-3 border-t border-emerald-200/60 dark:border-emerald-900/50 text-xs font-bold">
+                    {contactStats.duplicateCount > 0 && (
+                      <span className="bg-white/80 dark:bg-zinc-900/60 text-zinc-600 dark:text-zinc-300 px-2.5 py-1 rounded-lg">
+                        تم إزالة {contactStats.duplicateCount} مكرر
+                      </span>
+                    )}
+                    {contactStats.noPhoneCount > 0 && (
+                      <span className="bg-white/80 dark:bg-zinc-900/60 text-zinc-600 dark:text-zinc-300 px-2.5 py-1 rounded-lg">
+                        {contactStats.noPhoneCount} بدون رقم
+                      </span>
+                    )}
+                    {contactStats.invalidCount > 0 && (
+                      <span className="bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 px-2.5 py-1 rounded-lg">
+                        تم تخطي {contactStats.invalidCount} رقم غير مكتمل
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Search scope toggle (only when search is active) */}
+              {searchTerm.trim() !== '' && (
+                <div className="flex items-center justify-between gap-3 bg-zinc-50 dark:bg-zinc-800/50 p-3 rounded-2xl border border-zinc-200/60 dark:border-zinc-800">
+                  <span className="text-xs font-black text-zinc-600 dark:text-zinc-300">نطاق التصدير:</span>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => { setExportOnlyFiltered(false); setDownloadedBatches({}); }}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${!exportOnlyFiltered ? 'bg-fomo-orange text-white' : 'bg-white dark:bg-zinc-900 text-zinc-500'}`}
+                    >
+                      كل العملاء ({customers.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setExportOnlyFiltered(true); setDownloadedBatches({}); }}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${exportOnlyFiltered ? 'bg-fomo-orange text-white' : 'bg-white dark:bg-zinc-900 text-zinc-500'}`}
+                    >
+                      نتائج البحث ({filteredCustomers.length})
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Prefix input */}
+              <div className="space-y-2">
+                <label className="block text-sm font-black text-zinc-700 dark:text-zinc-300">
+                  الاسم الموحد (بادئة البحث في واتساب)
+                </label>
+                <input
+                  type="text"
+                  value={contactPrefix}
+                  onChange={(e) => setContactPrefix(e.target.value)}
+                  placeholder="مثال: عميل فومو"
+                  className="w-full px-4 py-3 rounded-2xl bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 font-bold text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+                {preparedContacts.length > 0 && (
+                  <p className="text-xs font-bold text-zinc-400">
+                    معاينة الاسم: <span className="text-zinc-700 dark:text-zinc-200">{formatContactDisplayName(preparedContacts[0], contactPrefix, 1)}</span>
+                    {' • '}
+                    <span dir="ltr" className="inline-block text-emerald-600 dark:text-emerald-400">{preparedContacts[0].phone}</span>
+                  </p>
+                )}
+              </div>
+
+              {/* Batch size selector */}
+              <div className="space-y-2">
+                <label className="flex items-center gap-2 text-sm font-black text-zinc-700 dark:text-zinc-300">
+                  <Layers size={16} className="text-fomo-orange" />
+                  تقسيم الملفات (اختياري)
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { value: 0, label: 'ملف واحد للكل' },
+                    { value: 50, label: 'دفعات (50 عميل)' },
+                    { value: 100, label: 'دفعات (100 عميل)' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => { setBatchSize(opt.value); setDownloadedBatches({}); }}
+                      className={`py-2.5 px-3 rounded-xl text-xs font-black border transition-all cursor-pointer ${
+                        batchSize === opt.value
+                          ? 'bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border-zinc-900 dark:border-white shadow-sm'
+                          : 'bg-zinc-50 dark:bg-zinc-800/50 text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:border-zinc-400'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Download Actions */}
+              {preparedContacts.length === 0 ? (
+                <div className="text-center py-6 text-zinc-400 font-bold bg-zinc-50 dark:bg-zinc-800/40 rounded-2xl">
+                  لا توجد أرقام صالحة للتصدير
+                </div>
+              ) : exportBatches.length === 1 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadBatch(exportBatches[0], 'vcf')}
+                    className="flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white py-3.5 px-5 rounded-2xl font-black text-sm shadow-lg shadow-emerald-600/20 transition-all active:scale-95 cursor-pointer"
+                  >
+                    <Download size={18} />
+                    <span>تحميل ملف VCF (للموبايل)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadBatch(exportBatches[0], 'csv')}
+                    className="flex items-center justify-center gap-2 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-800 dark:text-white py-3.5 px-5 rounded-2xl font-black text-sm transition-all active:scale-95 cursor-pointer"
+                  >
+                    <FileSpreadsheet size={18} />
+                    <span>تصدير Excel / CSV</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-2 pt-1">
+                  <p className="text-xs font-black text-zinc-500">تم التقسيم إلى {exportBatches.length} دفعات — حمّل كل دفعة بضغطة:</p>
+                  <div className="space-y-2 max-h-48 overflow-y-auto pl-1">
+                    {exportBatches.map((batch) => {
+                      const vcfDone = downloadedBatches[`vcf-${batch.index}`];
+                      const csvDone = downloadedBatches[`csv-${batch.index}`];
+                      return (
+                        <div
+                          key={batch.index}
+                          className="flex items-center justify-between gap-3 bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200/70 dark:border-zinc-700/70 rounded-2xl p-3"
+                        >
+                          <div>
+                            <p className="text-sm font-black text-zinc-800 dark:text-white">
+                              الدفعة {batch.index}
+                            </p>
+                            <p className="text-xs font-bold text-zinc-400">
+                              من {batch.start} إلى {batch.end} ({batch.items.length} رقم)
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadBatch(batch, 'vcf')}
+                              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all active:scale-95 cursor-pointer ${
+                                vcfDone
+                                  ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'
+                                  : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                              }`}
+                            >
+                              {vcfDone ? <CheckCircle2 size={14} /> : <Download size={14} />}
+                              <span>VCF</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadBatch(batch, 'csv')}
+                              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black transition-all active:scale-95 cursor-pointer ${
+                                csvDone
+                                  ? 'bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300'
+                                  : 'bg-zinc-200 hover:bg-zinc-300 dark:bg-zinc-700 dark:hover:bg-zinc-600 text-zinc-800 dark:text-white'
+                              }`}
+                            >
+                              {csvDone ? <CheckCircle2 size={14} /> : <FileSpreadsheet size={14} />}
+                              <span>CSV</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Quick 3-step instructions */}
+              <div className="bg-zinc-50 dark:bg-zinc-800/40 rounded-2xl p-4 border border-zinc-100 dark:border-zinc-800 space-y-2">
+                <p className="text-xs font-black text-zinc-700 dark:text-zinc-200">طريقة عمل جروب الواتساب في 3 خطوات:</p>
+                <ol className="text-xs font-bold text-zinc-500 dark:text-zinc-400 space-y-1.5 list-decimal list-inside">
+                  <li>حمّل ملف <span dir="ltr" className="font-mono text-zinc-700 dark:text-zinc-200">.vcf</span> وابعته لموبايلك (أو ارفعه على Google Contacts).</li>
+                  <li>افتح الملف على الموبايل واضغط <strong className="text-zinc-700 dark:text-zinc-200">استيراد / حفظ جهات الاتصال</strong>.</li>
+                  <li>افتح واتساب ← <strong className="text-zinc-700 dark:text-zinc-200">مجموعة جديدة</strong> (أو رسالة جماعية) ← ابحث بكلمة <strong className="text-emerald-600 dark:text-emerald-400">"{contactPrefix.trim() || 'عميل فومو'}"</strong> وحددهم بسهولة.</li>
+                </ol>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
@@ -1432,7 +1793,7 @@ const RepresentativesContent = ({ searchTerm }) => {
   const fetchProducts = async () => {
     try {
       const res = await axios.get('http://localhost:5000/api/products');
-      setProducts(res.data);
+      setProducts(res.data.filter(p => p.is_active !== 0));
     } catch (err) { console.error(err); }
   };
 

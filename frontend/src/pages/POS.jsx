@@ -85,7 +85,7 @@ const POS = () => {
   const fetchProducts = async () => {
     try {
       const res = await axios.get('http://localhost:5000/api/products');
-      setProducts(res.data);
+      setProducts(res.data.filter(p => p.is_active !== 0));
     } catch (err) {
       console.error(err);
     }
@@ -94,7 +94,7 @@ const POS = () => {
   const fetchCategories = async () => {
     try {
       const res = await axios.get('http://localhost:5000/api/categories');
-      setCategories(res.data);
+      setCategories(res.data.filter(c => c.is_active !== 0));
     } catch (err) {
       console.error(err);
     }
@@ -110,14 +110,20 @@ const POS = () => {
   };
 
   const getCategoryIcon = (name) => {
-    if (name.includes('برجر')) return <Utensils size={18} />;
+    if (name.includes('سندوتشات') || name.includes('برجر')) return <Utensils size={18} />;
     if (name.includes('مشروبات')) return <Beer size={18} />;
-    if (name.includes('حلويات')) return <IceCream size={18} />;
+    if (name.includes('الحلوة') || name.includes('حلويات')) return <IceCream size={18} />;
+    if (name.includes('إضافات') || name.includes('اضافات')) return <Plus size={18} />;
     return <LayoutGrid size={18} />;
   };
 
   const fatayerOfferCatId = categories.find(c => c.name === 'عروض فطائر')?.id;
   const sandwichOfferCatId = categories.find(c => c.name === 'عروض سندوتشات')?.id;
+  const friesBoxCatId = categories.find(c => c.name === 'فرايز بوكس')?.id;
+
+  const hasOffers = products.some(
+    p => p.category_id === fatayerOfferCatId || p.category_id === sandwichOfferCatId
+  );
 
   const mainCategories = categories.filter(c => c.name !== 'عروض فطائر' && c.name !== 'عروض سندوتشات');
 
@@ -128,30 +134,60 @@ const POS = () => {
     } else if (selectedCategory) {
       matchesCategory = p.category_id === selectedCategory;
     }
-    const matchesSearch = p.name.toLowerCase().includes(searchTerm.toLowerCase());
+    const q = searchTerm.toLowerCase();
+    const matchesSearch =
+      p.name.toLowerCase().includes(q) ||
+      (p.description && p.description.toLowerCase().includes(q));
     return matchesCategory && matchesSearch;
   });
 
-  const renderProductCard = (product) => (
-    <div
-      key={product.id}
-      onClick={() => handleProductClick(product)}
-      className="bg-white dark:bg-fomo-card-bg rounded-2xl md:rounded-[32px] overflow-hidden border border-zinc-200 dark:border-zinc-800/50 hover:border-fomo-orange/50 transition-all duration-300 group flex flex-col h-full shadow-sm hover:shadow-xl cursor-pointer active:scale-[0.98]"
-    >
-      <div className="p-4 md:p-8 flex-1 flex flex-col justify-center items-center text-center">
-        <div className="bg-fomo-orange/10 dark:bg-fomo-orange/20 px-3 md:px-4 py-1 md:py-1.5 rounded-full border border-fomo-orange/20 mb-2 md:mb-4">
-          <span className="text-fomo-orange font-black text-sm md:text-lg">{product.price} ج.م</span>
+  const FRIES_INTERNAL_SECTIONS = ['فرايز بوكس', 'صوصات فرايز بوكس', 'إضافات فرايز بوكس'];
+
+  const renderProductCard = (product) => {
+    const isMozzarellaVariant =
+      product.name.endsWith('موتزاريلا') &&
+      !product.name.startsWith('إضافة') &&
+      !product.name.startsWith('صوص');
+    const showDescription =
+      product.description && !FRIES_INTERNAL_SECTIONS.includes(product.description);
+
+    return (
+      <div
+        key={product.id}
+        onClick={() => handleProductClick(product)}
+        className={`bg-white dark:bg-fomo-card-bg rounded-2xl md:rounded-[32px] overflow-hidden border transition-all duration-300 group flex flex-col h-full shadow-sm hover:shadow-xl cursor-pointer active:scale-[0.98] ${
+          isMozzarellaVariant
+            ? 'border-amber-300/70 dark:border-amber-500/30 hover:border-amber-500'
+            : 'border-zinc-200 dark:border-zinc-800/50 hover:border-fomo-orange/50'
+        }`}
+      >
+        <div className="p-4 md:p-6 flex-1 flex flex-col justify-center items-center text-center">
+          <div className="flex items-center justify-center gap-1.5 flex-wrap mb-2 md:mb-3">
+            <div className="bg-fomo-orange/10 dark:bg-fomo-orange/20 px-3 md:px-4 py-1 md:py-1.5 rounded-full border border-fomo-orange/20">
+              <span className="text-fomo-orange font-black text-sm md:text-lg">{product.price} ج.م</span>
+            </div>
+            {isMozzarellaVariant && (
+              <span className="bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 px-2.5 py-0.5 rounded-full text-[10px] md:text-xs font-black">
+                موتزاريلا
+              </span>
+            )}
+          </div>
+          <h3 className="text-sm md:text-xl font-black text-zinc-800 dark:text-white group-hover:text-fomo-orange transition-colors leading-tight">
+            {product.name}
+          </h3>
+          {showDescription && (
+            <p className="text-[11px] md:text-xs font-bold text-zinc-400 dark:text-zinc-500 mt-1.5 line-clamp-2">
+              {product.description}
+            </p>
+          )}
         </div>
-        <h3 className="text-sm md:text-2xl font-black text-zinc-800 dark:text-white group-hover:text-fomo-orange transition-colors leading-tight">
-          {product.name}
-        </h3>
       </div>
-    </div>
-  );
+    );
+  };
 
   const isSandwich = (product) => {
-    const sandwichCategory = categories.find(c => c.name === 'سندوتشات');
-    return product.category_id === sandwichCategory?.id;
+    const cat = categories.find(c => c.id === product.category_id);
+    return Boolean(cat && cat.name.includes('سندوتشات') && !cat.name.includes('عروض'));
   };
 
   const handleProductClick = (product) => {
@@ -331,13 +367,15 @@ const POS = () => {
               <LayoutGrid size={16} />
               <span>الكل</span>
             </button>
-            <button
-              onClick={() => setSelectedCategory('offers_virtual')}
-              className={`flex items-center gap-1.5 md:gap-2 px-3 md:px-6 py-2 md:py-2.5 rounded-full font-black text-xs md:text-sm transition-all border whitespace-nowrap ${selectedCategory === 'offers_virtual' ? 'bg-fomo-orange border-fomo-orange text-white shadow-lg shadow-fomo-orange/20' : 'bg-white dark:bg-zinc-900/50 border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 hover:border-fomo-orange'}`}
-            >
-              <Tag size={16} />
-              <span>العروض</span>
-            </button>
+            {hasOffers && (
+              <button
+                onClick={() => setSelectedCategory('offers_virtual')}
+                className={`flex items-center gap-1.5 md:gap-2 px-3 md:px-6 py-2 md:py-2.5 rounded-full font-black text-xs md:text-sm transition-all border whitespace-nowrap ${selectedCategory === 'offers_virtual' ? 'bg-fomo-orange border-fomo-orange text-white shadow-lg shadow-fomo-orange/20' : 'bg-white dark:bg-zinc-900/50 border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 hover:border-fomo-orange'}`}
+              >
+                <Tag size={16} />
+                <span>العروض</span>
+              </button>
+            )}
             {mainCategories.map(cat => (
               <button
                 key={cat.id}
@@ -385,6 +423,48 @@ const POS = () => {
                 </h2>
                 <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-6">
                   {filteredProducts.filter(p => p.category_id === fatayerOfferCatId).map(product => renderProductCard(product))}
+                </div>
+              </div>
+            )}
+            {filteredProducts.length === 0 && (
+              <div className="text-center py-10 text-zinc-400 font-bold">لا يوجد نتائج للبحث</div>
+            )}
+          </div>
+        ) : selectedCategory && selectedCategory === friesBoxCatId ? (
+          <div className="flex-1 overflow-y-auto pr-1 pb-10 space-y-6 md:space-y-8">
+            {filteredProducts.filter(p => p.description !== 'صوصات فرايز بوكس' && p.description !== 'إضافات فرايز بوكس').length > 0 && (
+              <div>
+                <h2 className="text-base md:text-xl font-black text-zinc-800 dark:text-white mb-3 md:mb-4 flex items-center gap-2">
+                  <LayoutGrid size={18} className="text-fomo-orange" /> فرايز بوكس
+                </h2>
+                <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-6">
+                  {filteredProducts
+                    .filter(p => p.description !== 'صوصات فرايز بوكس' && p.description !== 'إضافات فرايز بوكس')
+                    .map(product => renderProductCard(product))}
+                </div>
+              </div>
+            )}
+            {filteredProducts.filter(p => p.description === 'صوصات فرايز بوكس').length > 0 && (
+              <div>
+                <h2 className="text-base md:text-xl font-black text-zinc-800 dark:text-white mb-3 md:mb-4 flex items-center gap-2">
+                  <Tag size={18} className="text-fomo-orange" /> صوصات
+                </h2>
+                <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-6">
+                  {filteredProducts
+                    .filter(p => p.description === 'صوصات فرايز بوكس')
+                    .map(product => renderProductCard(product))}
+                </div>
+              </div>
+            )}
+            {filteredProducts.filter(p => p.description === 'إضافات فرايز بوكس').length > 0 && (
+              <div>
+                <h2 className="text-base md:text-xl font-black text-zinc-800 dark:text-white mb-3 md:mb-4 flex items-center gap-2">
+                  <Plus size={18} className="text-fomo-orange" /> إضافات فرايز بوكس
+                </h2>
+                <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-6">
+                  {filteredProducts
+                    .filter(p => p.description === 'إضافات فرايز بوكس')
+                    .map(product => renderProductCard(product))}
                 </div>
               </div>
             )}
@@ -441,7 +521,7 @@ const POS = () => {
             </div>
           ) : (
             cart.items.map(item => (
-              <div key={item.id} className="flex items-center gap-3 md:gap-4 group">
+              <div key={item.cartId} className="flex items-center gap-3 md:gap-4 group">
                 <div className="flex-1 min-w-0">
                   <h4 className="font-bold text-xs md:text-sm truncate text-zinc-800 dark:text-white">
                     {item.name}
@@ -653,19 +733,10 @@ const POS = () => {
               <h2 className="text-xl md:text-2xl font-black text-zinc-900 dark:text-white mb-2">{selectedProductForBread?.name}</h2>
               <p className="text-zinc-500 font-bold mb-5 md:mb-8 text-sm md:text-base">اختر نوع الخبز</p>
 
-              <div className="grid grid-cols-2 gap-4">
-                <button
-                  onClick={() => addSandwichWithBread('فينو')}
-                  className="bg-zinc-50 dark:bg-zinc-900 border-2 border-transparent hover:border-fomo-orange p-6 rounded-[24px] transition-all group flex flex-col items-center gap-3"
-                >
-                  <div className="w-12 h-12 bg-fomo-orange/10 rounded-full flex items-center justify-center text-fomo-orange group-hover:scale-110 transition-transform">
-                    <Utensils size={24} />
-                  </div>
-                  <span className="font-black text-zinc-800 dark:text-white">فينو</span>
-                </button>
+              <div className="grid grid-cols-3 gap-3">
                 <button
                   onClick={() => addSandwichWithBread('شامي')}
-                  className="bg-zinc-50 dark:bg-zinc-900 border-2 border-transparent hover:border-fomo-orange p-6 rounded-[24px] transition-all group flex flex-col items-center gap-3"
+                  className="bg-zinc-50 dark:bg-zinc-900 border-2 border-transparent hover:border-fomo-orange p-5 rounded-[24px] transition-all group flex flex-col items-center gap-3"
                 >
                   <div className="w-12 h-12 bg-fomo-orange/10 rounded-full flex items-center justify-center text-fomo-orange group-hover:scale-110 transition-transform">
                     <Utensils size={24} />
@@ -673,8 +744,17 @@ const POS = () => {
                   <span className="font-black text-zinc-800 dark:text-white">شامي</span>
                 </button>
                 <button
+                  onClick={() => addSandwichWithBread('فينو')}
+                  className="bg-zinc-50 dark:bg-zinc-900 border-2 border-transparent hover:border-fomo-orange p-5 rounded-[24px] transition-all group flex flex-col items-center gap-3"
+                >
+                  <div className="w-12 h-12 bg-fomo-orange/10 rounded-full flex items-center justify-center text-fomo-orange group-hover:scale-110 transition-transform">
+                    <Utensils size={24} />
+                  </div>
+                  <span className="font-black text-zinc-800 dark:text-white">فينو</span>
+                </button>
+                <button
                   onClick={() => addSandwichWithBread('سوري')}
-                  className="bg-zinc-50 dark:bg-zinc-900 border-2 border-transparent hover:border-fomo-orange p-6 rounded-[24px] transition-all group flex flex-col items-center gap-3"
+                  className="bg-zinc-50 dark:bg-zinc-900 border-2 border-transparent hover:border-fomo-orange p-5 rounded-[24px] transition-all group flex flex-col items-center gap-3"
                 >
                   <div className="w-12 h-12 bg-fomo-orange/10 rounded-full flex items-center justify-center text-fomo-orange group-hover:scale-110 transition-transform">
                     <Utensils size={24} />

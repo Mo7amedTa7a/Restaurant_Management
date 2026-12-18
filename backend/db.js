@@ -137,4 +137,22 @@ try {
   console.error("Migration error (adding working_shift to orders):", err);
 }
 
+// Migration: Add is_active and description columns to products, and is_active to categories
+try {
+  const prodCols = db.prepare("PRAGMA table_info(products)").all();
+  if (!prodCols.some(c => c.name === 'is_active')) {
+    db.prepare("ALTER TABLE products ADD COLUMN is_active INTEGER DEFAULT 1").run();
+  }
+  if (!prodCols.some(c => c.name === 'description')) {
+    db.prepare("ALTER TABLE products ADD COLUMN description TEXT").run();
+  }
+
+  const catCols = db.prepare("PRAGMA table_info(categories)").all();
+  if (!catCols.some(c => c.name === 'is_active')) {
+    db.prepare("ALTER TABLE categories ADD COLUMN is_active INTEGER DEFAULT 1").run();
+  }
+} catch (err) {
+  console.error("Migration error (menu columns):", err);
+}
+
 module.exports = db;
