@@ -95,7 +95,30 @@ router.post('/end-shift', (req, res) => {
 
 // Create order
 router.post('/', (req, res) => {
-  const { user_id, items, total_amount, payment_method, customer_name, customer_phone, customer_birthday } = req.body;
+  const {
+    user_id,
+    items,
+    total_amount,
+    subtotal,
+    discount_percent,
+    discount_amount,
+    discount_label,
+    payment_method,
+    customer_name,
+    customer_phone,
+    customer_birthday
+  } = req.body;
+
+  const computedSubtotal =
+    typeof subtotal === 'number' && !Number.isNaN(subtotal)
+      ? subtotal
+      : (items || []).reduce((sum, item) => sum + (Number(item.price) * Number(item.quantity)), 0);
+  const safeDiscountPercent = Number(discount_percent) || 0;
+  const safeDiscountAmount =
+    typeof discount_amount === 'number' && !Number.isNaN(discount_amount)
+      ? discount_amount
+      : Number(((computedSubtotal * safeDiscountPercent) / 100).toFixed(2));
+  const safeDiscountLabel = discount_label || null;
 
   const transaction = db.transaction(() => {
     // Determine active working shift and status
@@ -111,10 +134,25 @@ router.post('/', (req, res) => {
     }
 
     const orderStmt = db.prepare(`
-      INSERT INTO orders (user_id, total_amount, payment_method, customer_name, customer_phone, customer_birthday, working_shift) 
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO orders (
+        user_id, subtotal, discount_percent, discount_amount, discount_label,
+        total_amount, payment_method, customer_name, customer_phone, customer_birthday, working_shift
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
-    const orderInfo = orderStmt.run(user_id, total_amount, payment_method, customer_name, customer_phone, customer_birthday, currentWorkingShift);
+    const orderInfo = orderStmt.run(
+      user_id,
+      computedSubtotal,
+      safeDiscountPercent,
+      safeDiscountAmount,
+      safeDiscountLabel,
+      total_amount,
+      payment_method,
+      customer_name,
+      customer_phone,
+      customer_birthday,
+      currentWorkingShift
+    );
     const orderId = orderInfo.lastInsertRowid;
 
     const itemStmt = db.prepare(`
@@ -179,16 +217,48 @@ router.get('/', (req, res) => {
 // Update order
 router.put('/:id', (req, res) => {
   const { id } = req.params;
-  const { items, total_amount, customer_name, customer_phone, customer_birthday } = req.body;
+  const {
+    items,
+    total_amount,
+    subtotal,
+    discount_percent,
+    discount_amount,
+    discount_label,
+    customer_name,
+    customer_phone,
+    customer_birthday
+  } = req.body;
+
+  const computedSubtotal =
+    typeof subtotal === 'number' && !Number.isNaN(subtotal)
+      ? subtotal
+      : (items || []).reduce((sum, item) => sum + (Number(item.price) * Number(item.quantity)), 0);
+  const safeDiscountPercent = Number(discount_percent) || 0;
+  const safeDiscountAmount =
+    typeof discount_amount === 'number' && !Number.isNaN(discount_amount)
+      ? discount_amount
+      : Number(((computedSubtotal * safeDiscountPercent) / 100).toFixed(2));
+  const safeDiscountLabel = discount_label || null;
 
   const transaction = db.transaction(() => {
     // 1. Update order metadata
     const updateOrderStmt = db.prepare(`
       UPDATE orders 
-      SET total_amount = ?, customer_name = ?, customer_phone = ?, customer_birthday = ?
+      SET subtotal = ?, discount_percent = ?, discount_amount = ?, discount_label = ?,
+          total_amount = ?, customer_name = ?, customer_phone = ?, customer_birthday = ?
       WHERE id = ?
     `);
-    updateOrderStmt.run(total_amount, customer_name, customer_phone, customer_birthday, id);
+    updateOrderStmt.run(
+      computedSubtotal,
+      safeDiscountPercent,
+      safeDiscountAmount,
+      safeDiscountLabel,
+      total_amount,
+      customer_name,
+      customer_phone,
+      customer_birthday,
+      id
+    );
 
     // 2. Delete existing items
     db.prepare("DELETE FROM order_items WHERE order_id = ?").run(id);

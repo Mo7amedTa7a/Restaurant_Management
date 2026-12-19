@@ -30,7 +30,8 @@ import {
   Contact,
   Gift,
   CheckCircle2,
-  Layers
+  Layers,
+  Percent
 } from 'lucide-react';
 
 
@@ -541,6 +542,10 @@ const OrdersContent = ({ searchTerm, user }) => {
         cashier: order.cashier_name || 'admin',
         customer_name: order.customer_name || '',
         customer_phone: order.customer_phone || '',
+        subtotal: order.subtotal ?? order.total_amount,
+        discount_percent: order.discount_percent || 0,
+        discount_amount: order.discount_amount || 0,
+        discount_label: order.discount_label || '',
         total_amount: order.total_amount,
         items: (order.items || []).map(item => {
           // Try to find product name from products list if product_name is missing
@@ -562,8 +567,30 @@ const OrdersContent = ({ searchTerm, user }) => {
     }
   };
 
+  const computeEditOrderTotals = (items, discountPercent, discountLabel) => {
+    const subtotal = Number(
+      items.reduce((sum, item) => sum + (item.price * item.quantity), 0).toFixed(2)
+    );
+    const pct = Math.min(100, Math.max(0, Number(discountPercent) || 0));
+    const discountAmount = Number(((subtotal * pct) / 100).toFixed(2));
+    const totalAmount = Number(Math.max(0, subtotal - discountAmount).toFixed(2));
+    return {
+      subtotal,
+      discount_percent: pct,
+      discount_amount: discountAmount,
+      discount_label: pct > 0 ? (discountLabel || '') : '',
+      total_amount: totalAmount,
+    };
+  };
+
   const handleStartEdit = (order) => {
-    setEditForm({ ...order });
+    const itemsCopy = (order.items || []).map(i => ({ ...i }));
+    const totals = computeEditOrderTotals(
+      itemsCopy,
+      order.discount_percent || 0,
+      order.discount_label || ''
+    );
+    setEditForm({ ...order, items: itemsCopy, ...totals });
     setIsEditing(true);
   };
 
@@ -572,12 +599,20 @@ const OrdersContent = ({ searchTerm, user }) => {
     if (newQty <= 0) {
       updatedItems.splice(index, 1);
     } else {
-      updatedItems[index].quantity = newQty;
+      updatedItems[index] = { ...updatedItems[index], quantity: newQty };
     }
 
-    // Recalculate Total
-    const newTotal = updatedItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-    setEditForm({ ...editForm, items: updatedItems, total_amount: newTotal });
+    const totals = computeEditOrderTotals(
+      updatedItems,
+      editForm.discount_percent,
+      editForm.discount_label
+    );
+    setEditForm({ ...editForm, items: updatedItems, ...totals });
+  };
+
+  const updateEditDiscount = (percent, label) => {
+    const totals = computeEditOrderTotals(editForm.items, percent, label);
+    setEditForm({ ...editForm, ...totals });
   };
 
   const handleSaveEdit = async () => {
@@ -589,6 +624,10 @@ const OrdersContent = ({ searchTerm, user }) => {
           price: i.price,
           bread_type: i.bread_type || null
         })),
+        subtotal: editForm.subtotal,
+        discount_percent: editForm.discount_percent || 0,
+        discount_amount: editForm.discount_amount || 0,
+        discount_label: editForm.discount_label || null,
         total_amount: editForm.total_amount,
         customer_name: editForm.customer_name,
         customer_phone: editForm.customer_phone,
@@ -852,7 +891,16 @@ const OrdersContent = ({ searchTerm, user }) => {
                     </td>
                     <td className="px-8 py-4 text-zinc-600 dark:text-zinc-400 font-bold">{formatOrderTime(order.created_at)}</td>
                     <td className="px-8 py-4 text-zinc-600 dark:text-zinc-400 font-bold">{order.cashier_name}</td>
-                    <td className="px-8 py-4 font-black text-zinc-900 dark:text-white text-lg">{order.total_amount.toFixed(2)} ج.م</td>
+                    <td className="px-8 py-4 font-black text-zinc-900 dark:text-white text-lg">
+                      <div className="flex items-center gap-2">
+                        <span>{order.total_amount.toFixed(2)} ج.م</span>
+                        {order.discount_percent > 0 && (
+                          <span className="text-[11px] font-black bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full">
+                            خصم {order.discount_percent}%
+                          </span>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -965,11 +1013,81 @@ const OrdersContent = ({ searchTerm, user }) => {
 
               {/* Summary & Actions */}
               <div className="flex flex-col gap-4">
-                <div className="bg-fomo-orange/5 dark:bg-fomo-orange/10 p-6 rounded-3xl border border-fomo-orange/10 flex justify-between items-center">
-                  <span className="font-black text-zinc-500">إجمالي الحساب</span>
-                  <span className="text-3xl font-black text-fomo-orange">
-                    {(isEditing ? editForm.total_amount : selectedOrder.total_amount).toFixed(2)} ج.م
-                  </span>
+                {isEditing && (
+                  <div className="bg-zinc-50 dark:bg-zinc-900/60 p-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-black text-zinc-700 dark:text-zinc-200 flex items-center gap-1.5">
+                        <Percent size={15} className="text-fomo-orange" />
+                        خصم الفاتورة
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="number"
+                          min="0"
+                          max="100"
+                          placeholder="0"
+                          value={editForm.discount_percent === 0 ? '' : editForm.discount_percent}
+                          onChange={(e) => {
+                            const val = e.target.value === '' ? 0 : Math.min(100, Math.max(0, Number(e.target.value) || 0));
+                            const label = val === 50 ? 'عميل قديم' : val === 20 ? 'عميل جديد' : val > 0 ? 'خصم خاص' : '';
+                            updateEditDiscount(val, label);
+                          }}
+                          className="w-16 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl py-1 px-2 text-center font-black text-xs outline-none focus:border-fomo-orange"
+                        />
+                        <span className="text-xs font-black text-zinc-400">%</span>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => updateEditDiscount(0, '')}
+                        className={`py-2 rounded-xl text-xs font-black cursor-pointer ${editForm.discount_percent === 0 ? 'bg-zinc-800 dark:bg-white text-white dark:text-zinc-900' : 'bg-white dark:bg-zinc-800 text-zinc-500 border border-zinc-200 dark:border-zinc-700'}`}
+                      >
+                        بدون خصم
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updateEditDiscount(20, 'عميل جديد')}
+                        className={`py-2 rounded-xl text-xs font-black cursor-pointer ${editForm.discount_percent === 20 && editForm.discount_label === 'عميل جديد' ? 'bg-blue-600 text-white' : 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200/70'}`}
+                      >
+                        عميل جديد 20%
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updateEditDiscount(50, 'عميل قديم')}
+                        className={`py-2 rounded-xl text-xs font-black cursor-pointer ${editForm.discount_percent === 50 && editForm.discount_label === 'عميل قديم' ? 'bg-emerald-600 text-white' : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70'}`}
+                      >
+                        عميل قديم 50%
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="bg-fomo-orange/5 dark:bg-fomo-orange/10 p-6 rounded-3xl border border-fomo-orange/10 space-y-2">
+                  {((isEditing ? editForm : selectedOrder).discount_percent > 0 || (isEditing ? editForm : selectedOrder).discount_amount > 0) && (
+                    <>
+                      <div className="flex justify-between items-center text-sm font-bold text-zinc-500">
+                        <span>قبل الخصم</span>
+                        <span>{Number((isEditing ? editForm : selectedOrder).subtotal ?? (isEditing ? editForm : selectedOrder).total_amount).toFixed(2)} ج.م</span>
+                      </div>
+                      <div className="flex justify-between items-center text-sm font-black text-emerald-600 dark:text-emerald-400">
+                        <span>
+                          خصم {(isEditing ? editForm : selectedOrder).discount_percent || 0}%
+                          {(isEditing ? editForm : selectedOrder).discount_label ? ` (${(isEditing ? editForm : selectedOrder).discount_label})` : ''}
+                        </span>
+                        <span>-{Number((isEditing ? editForm : selectedOrder).discount_amount || 0).toFixed(2)} ج.م</span>
+                      </div>
+                      <div className="border-t border-fomo-orange/15 pt-2" />
+                    </>
+                  )}
+                  <div className="flex justify-between items-center">
+                    <span className="font-black text-zinc-500">
+                      {((isEditing ? editForm : selectedOrder).discount_percent > 0) ? 'الصافي بعد الخصم' : 'إجمالي الحساب'}
+                    </span>
+                    <span className="text-3xl font-black text-fomo-orange">
+                      {(isEditing ? editForm.total_amount : selectedOrder.total_amount).toFixed(2)} ج.م
+                    </span>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-3 gap-4 pt-4">

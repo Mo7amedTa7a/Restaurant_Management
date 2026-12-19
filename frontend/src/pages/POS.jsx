@@ -14,9 +14,10 @@ import {
   Printer,
   CheckCircle2,
   TrendingUp,
-  Tag
+  Tag,
+  Percent
 } from 'lucide-react';
-import { addToCart, removeFromCart, updateQuantity, clearCart } from '../store/slices/cartSlice';
+import { addToCart, removeFromCart, updateQuantity, clearCart, setDiscount } from '../store/slices/cartSlice';
 import MainLayout from '../layouts/MainLayout';
 import { useAlert } from '../context/AlertContext';
 
@@ -205,6 +206,35 @@ const POS = () => {
     setSelectedProductForBread(null);
   };
 
+  const applyDiscountPreset = (percent, label = '') => {
+    dispatch(setDiscount({ percent, label }));
+  };
+
+  const handleCustomDiscountChange = (rawVal) => {
+    if (rawVal === '') {
+      dispatch(setDiscount({ percent: 0, label: '' }));
+      return;
+    }
+    const parsed = Math.min(100, Math.max(0, Number(rawVal) || 0));
+    const autoLabel =
+      parsed === 50 ? 'عميل قديم' : parsed === 20 ? 'عميل جديد' : parsed > 0 ? 'خصم خاص' : '';
+    dispatch(setDiscount({ percent: parsed, label: autoLabel }));
+  };
+
+  const normalizeDigits = (str = '') => String(str).replace(/\D/g, '');
+
+  const matchedExistingCustomer = (() => {
+    const typedPhone = normalizeDigits(customerData.phone);
+    if (typedPhone.length >= 10) {
+      return customers.find(c => normalizeDigits(c.customer_phone) === typedPhone);
+    }
+    const typedName = (customerData.name || '').trim().toLowerCase();
+    if (typedName.length >= 2) {
+      return customers.find(c => (c.customer_name || '').trim().toLowerCase() === typedName);
+    }
+    return null;
+  })();
+
   const handleCheckout = async () => {
     if (!user) {
       showAlert('يرجى تسجيل الدخول أولاً', 'error');
@@ -241,6 +271,10 @@ const POS = () => {
         cashier: user?.username || 'admin',
         customer_name: orderToPrint.customer_name || '',
         customer_phone: orderToPrint.customer_phone || '',
+        subtotal: orderToPrint.subtotal ?? orderToPrint.total_amount,
+        discount_percent: orderToPrint.discount_percent || 0,
+        discount_amount: orderToPrint.discount_amount || 0,
+        discount_label: orderToPrint.discount_label || '',
         total_amount: orderToPrint.total_amount,
         items: (orderToPrint.items || []).map(item => {
 
@@ -285,6 +319,10 @@ const POS = () => {
           price: item.price,
           bread_type: item.breadType || null
         })),
+        subtotal: cart.subtotal,
+        discount_percent: cart.discountPercent,
+        discount_amount: cart.discountAmount,
+        discount_label: cart.discountLabel || null,
         total_amount: cart.total,
         payment_method: 'cash',
         customer_name: customerData.name || null,
@@ -331,7 +369,7 @@ const POS = () => {
 
       const finalOrderId = res.data.id;
 
-      setLastOrder({ ...pendingOrderData, id: finalOrderId });
+      setLastOrder({ ...orderToSave, id: finalOrderId });
       setIsOrderSaved(true);
       setIsWaitingForPrintConfirmation(false);
       setIsPrinting(false);
@@ -549,11 +587,87 @@ const POS = () => {
         </div>
 
         {/* Cart Footer */}
-        <div className="p-4 md:p-6 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900/40 shrink-0">
-          <div className="flex justify-between text-zinc-500 font-bold text-sm mb-3 md:mb-4">
-            <span>الإجمالي</span>
-            <span className="text-fomo-orange text-xl md:text-2xl font-black">{cart.total.toFixed(2)} ج.م</span>
+        <div className="p-4 md:p-5 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900/40 shrink-0 space-y-3">
+          {/* Discount Controls */}
+          <div className="bg-white dark:bg-zinc-900/80 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-3 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-black text-zinc-600 dark:text-zinc-300 flex items-center gap-1.5">
+                <Percent size={14} className="text-fomo-orange" />
+                خصم الفاتورة
+              </span>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  placeholder="0"
+                  value={cart.discountPercent === 0 ? '' : cart.discountPercent}
+                  onChange={(e) => handleCustomDiscountChange(e.target.value)}
+                  className="w-16 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl py-1 px-2 text-center font-black text-xs text-zinc-800 dark:text-white outline-none focus:border-fomo-orange"
+                />
+                <span className="text-xs font-black text-zinc-400">%</span>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              <button
+                type="button"
+                onClick={() => applyDiscountPreset(0, '')}
+                className={`py-1.5 px-2 rounded-xl text-[11px] font-black transition-all cursor-pointer ${
+                  cart.discountPercent === 0
+                    ? 'bg-zinc-800 dark:bg-white text-white dark:text-zinc-900 shadow-sm'
+                    : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700'
+                }`}
+              >
+                بدون خصم
+              </button>
+              <button
+                type="button"
+                onClick={() => applyDiscountPreset(20, 'عميل جديد')}
+                className={`py-1.5 px-2 rounded-xl text-[11px] font-black transition-all cursor-pointer ${
+                  cart.discountPercent === 20 && cart.discountLabel === 'عميل جديد'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800/50 hover:bg-blue-100'
+                }`}
+              >
+                جديد 20%
+              </button>
+              <button
+                type="button"
+                onClick={() => applyDiscountPreset(50, 'عميل قديم')}
+                className={`py-1.5 px-2 rounded-xl text-[11px] font-black transition-all cursor-pointer ${
+                  cart.discountPercent === 50 && cart.discountLabel === 'عميل قديم'
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/50 hover:bg-emerald-100'
+                }`}
+              >
+                قديم 50%
+              </button>
+            </div>
           </div>
+
+          {/* Totals Breakdown */}
+          {cart.discountPercent > 0 ? (
+            <div className="space-y-1.5">
+              <div className="flex justify-between text-zinc-400 font-bold text-xs">
+                <span>قبل الخصم</span>
+                <span className="line-through">{cart.subtotal.toFixed(2)} ج.م</span>
+              </div>
+              <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-black text-xs">
+                <span>خصم {cart.discountPercent}% {cart.discountLabel ? `(${cart.discountLabel})` : ''}</span>
+                <span>-{cart.discountAmount.toFixed(2)} ج.م</span>
+              </div>
+              <div className="flex justify-between items-center text-zinc-700 dark:text-zinc-200 font-black text-sm pt-1 border-t border-zinc-200 dark:border-zinc-800">
+                <span>الصافي بعد الخصم</span>
+                <span className="text-fomo-orange text-xl md:text-2xl font-black">{cart.total.toFixed(2)} ج.م</span>
+              </div>
+            </div>
+          ) : (
+            <div className="flex justify-between items-center text-zinc-500 font-bold text-sm">
+              <span>الإجمالي</span>
+              <span className="text-fomo-orange text-xl md:text-2xl font-black">{cart.total.toFixed(2)} ج.م</span>
+            </div>
+          )}
+
           <button
             onClick={handleCheckout}
             disabled={cart.items.length === 0}
@@ -647,6 +761,114 @@ const POS = () => {
                     value={customerData.birthday}
                     onChange={(e) => setCustomerData({ ...customerData, birthday: e.target.value })}
                   />
+                </div>
+
+                {/* Smart Customer Eligibility Hint */}
+                {matchedExistingCustomer ? (
+                  <div className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 rounded-2xl p-3 flex items-center justify-between gap-2">
+                    <span className="text-xs font-black text-emerald-700 dark:text-emerald-300">
+                      عميل قديم مسجل — مؤهل لخصم 50%
+                    </span>
+                    {cart.discountPercent !== 50 && (
+                      <button
+                        type="button"
+                        onClick={() => applyDiscountPreset(50, 'عميل قديم')}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black px-3 py-1.5 rounded-xl shrink-0 cursor-pointer"
+                      >
+                        تطبيق 50%
+                      </button>
+                    )}
+                  </div>
+                ) : normalizeDigits(customerData.phone).length >= 10 && (
+                  <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/60 rounded-2xl p-3 flex items-center justify-between gap-2">
+                    <span className="text-xs font-black text-blue-700 dark:text-blue-300">
+                      عميل جديد — مؤهل لخصم 20%
+                    </span>
+                    {cart.discountPercent !== 20 && (
+                      <button
+                        type="button"
+                        onClick={() => applyDiscountPreset(20, 'عميل جديد')}
+                        className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-black px-3 py-1.5 rounded-xl shrink-0 cursor-pointer"
+                      >
+                        تطبيق 20%
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {/* Discount Controls & Live Summary in Checkout */}
+                <div className="bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-black text-zinc-700 dark:text-zinc-200 flex items-center gap-1.5">
+                      <Percent size={15} className="text-fomo-orange" />
+                      خصم الفاتورة
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        placeholder="0"
+                        value={cart.discountPercent === 0 ? '' : cart.discountPercent}
+                        onChange={(e) => handleCustomDiscountChange(e.target.value)}
+                        className="w-16 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl py-1 px-2 text-center font-black text-xs text-zinc-800 dark:text-white outline-none focus:border-fomo-orange"
+                      />
+                      <span className="text-xs font-black text-zinc-400">%</span>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => applyDiscountPreset(0, '')}
+                      className={`py-2 px-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                        cart.discountPercent === 0
+                          ? 'bg-zinc-800 dark:bg-white text-white dark:text-zinc-900'
+                          : 'bg-white dark:bg-zinc-800 text-zinc-500 border border-zinc-200 dark:border-zinc-700'
+                      }`}
+                    >
+                      بدون خصم
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyDiscountPreset(20, 'عميل جديد')}
+                      className={`py-2 px-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                        cart.discountPercent === 20 && cart.discountLabel === 'عميل جديد'
+                          ? 'bg-blue-600 text-white'
+                          : 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800/50'
+                      }`}
+                    >
+                      عميل جديد 20%
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyDiscountPreset(50, 'عميل قديم')}
+                      className={`py-2 px-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                        cart.discountPercent === 50 && cart.discountLabel === 'عميل قديم'
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/50'
+                      }`}
+                    >
+                      عميل قديم 50%
+                    </button>
+                  </div>
+                  <div className="pt-2 border-t border-zinc-200 dark:border-zinc-800 space-y-1 text-xs font-bold">
+                    {cart.discountPercent > 0 && (
+                      <>
+                        <div className="flex justify-between text-zinc-400">
+                          <span>قبل الخصم</span>
+                          <span>{cart.subtotal.toFixed(2)} ج.م</span>
+                        </div>
+                        <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-black">
+                          <span>خصم {cart.discountPercent}% {cart.discountLabel ? `(${cart.discountLabel})` : ''}</span>
+                          <span>-{cart.discountAmount.toFixed(2)} ج.م</span>
+                        </div>
+                      </>
+                    )}
+                    <div className="flex justify-between items-center text-zinc-800 dark:text-white font-black text-sm pt-1">
+                      <span>{cart.discountPercent > 0 ? 'الصافي المطلوب' : 'الإجمالي'}</span>
+                      <span className="text-fomo-orange text-lg">{cart.total.toFixed(2)} ج.م</span>
+                    </div>
+                  </div>
                 </div>
               </div>
 

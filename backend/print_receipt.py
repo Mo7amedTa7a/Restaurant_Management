@@ -105,10 +105,35 @@ def render_receipt(data, width=512):
         
     y += draw_line(y)
     
-    # Total
-    total_val = data.get('total_amount', 0)
-    total_text = f"الإجمالي: {total_val:.1f} ج.م"
-    y += draw_text_rtl(total_text, font_large, y)
+    # Total & Discount breakdown
+    total_val = float(data.get('total_amount', 0) or 0)
+    discount_pct = float(data.get('discount_percent', 0) or 0)
+    discount_amt = float(data.get('discount_amount', 0) or 0)
+    discount_label = (data.get('discount_label') or '').strip()
+    subtotal_raw = data.get('subtotal')
+    subtotal_val = float(subtotal_raw) if subtotal_raw is not None else (total_val + discount_amt)
+
+    if discount_pct > 0 or discount_amt > 0:
+        pct_str = f"{int(discount_pct)}" if discount_pct.is_integer() else f"{discount_pct:.1f}"
+
+        draw_column("قبل الخصم:", font_small, y, col_item, "right")
+        draw_column(f"{subtotal_val:.1f} ج.م", font_small, y, col_total, "left")
+        y += 35
+
+        draw_column(f"خصم {pct_str}%:", font_small, y, col_item, "right")
+        draw_column(f"-{discount_amt:.1f} ج.م", font_small, y, col_total, "left")
+        y += 35
+
+        if discount_label:
+            y += draw_text_rtl(f"نوع الخصم: {discount_label}", font_small, y)
+
+        y += draw_line(y)
+        total_font = font_bold if width <= 400 else font_large
+        y += draw_text_rtl(f"الصافي: {total_val:.1f} ج.م", total_font, y)
+    else:
+        total_font = font_bold if width <= 400 else font_large
+        total_text = f"الإجمالي: {total_val:.1f} ج.م"
+        y += draw_text_rtl(total_text, total_font, y)
 
     
     y += draw_line(y)

@@ -125,16 +125,28 @@ db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('working_shift_s
 db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('working_shift_start_time', ?)").run(new Date().toISOString());
 db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('working_shift_end_time', NULL)").run();
 
-// Migration: Add working_shift column to orders table if it doesn't exist
+// Migration: Add working_shift and discount columns to orders table if they don't exist
 try {
   const tableInfo = db.prepare("PRAGMA table_info(orders)").all();
-  const hasWorkingShift = tableInfo.some(column => column.name === 'working_shift');
-  if (!hasWorkingShift) {
+  const hasCol = (name) => tableInfo.some(column => column.name === name);
+  if (!hasCol('working_shift')) {
     db.prepare("ALTER TABLE orders ADD COLUMN working_shift TEXT").run();
     console.log("Migration: Added working_shift column to orders table successfully.");
   }
+  if (!hasCol('subtotal')) {
+    db.prepare("ALTER TABLE orders ADD COLUMN subtotal REAL").run();
+  }
+  if (!hasCol('discount_percent')) {
+    db.prepare("ALTER TABLE orders ADD COLUMN discount_percent REAL DEFAULT 0").run();
+  }
+  if (!hasCol('discount_amount')) {
+    db.prepare("ALTER TABLE orders ADD COLUMN discount_amount REAL DEFAULT 0").run();
+  }
+  if (!hasCol('discount_label')) {
+    db.prepare("ALTER TABLE orders ADD COLUMN discount_label TEXT").run();
+  }
 } catch (err) {
-  console.error("Migration error (adding working_shift to orders):", err);
+  console.error("Migration error (adding columns to orders):", err);
 }
 
 // Migration: Add is_active and description columns to products, and is_active to categories
