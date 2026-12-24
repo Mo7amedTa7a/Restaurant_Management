@@ -1,0 +1,15 @@
+# Dependencies
+node_modules/
+
+# Runtime logs
+logs/
+*.log
+
+# SQLite temporary files
+*.db-journal
+*.db-wal
+*.db-shm
+
+# OS files
+.DS_Store
+Thumbs.db

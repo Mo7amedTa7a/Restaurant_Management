@@ -1,10 +1,12 @@
 const Database = require('better-sqlite3');
 const path = require('path');
+const { getLocalDateString } = require('./utils/date');
+const { runMigrations } = require('./config/migrations');
 
 const dbPath = path.resolve(__dirname, 'restaurant.db');
 const db = new Database(dbPath);
 
-// Initialize tables
+// Initialize core schema
 db.exec(`
   CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -12,12 +14,14 @@ db.exec(`
     password TEXT NOT NULL,
     role TEXT CHECK(role IN ('admin', 'cashier')) NOT NULL,
     full_name TEXT,
+    pin_code TEXT DEFAULT '0000',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
 
   CREATE TABLE IF NOT EXISTS categories (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT UNIQUE NOT NULL,
+    is_active INTEGER DEFAULT 1,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
 
@@ -26,6 +30,8 @@ db.exec(`
     name TEXT NOT NULL,
     price REAL NOT NULL,
     category_id INTEGER,
+    description TEXT,
+    is_active INTEGER DEFAULT 1,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (category_id) REFERENCES categories(id)
   );
@@ -36,8 +42,14 @@ db.exec(`
     customer_name TEXT,
     customer_phone TEXT,
     customer_birthday DATE,
+    subtotal REAL,
+    discount_type TEXT DEFAULT 'percent',
+    discount_percent REAL DEFAULT 0,
+    discount_amount REAL DEFAULT 0,
+    discount_label TEXT,
     total_amount REAL NOT NULL,
     payment_method TEXT,
+    working_shift TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id)
   );
@@ -49,6 +61,7 @@ db.exec(`
     quantity INTEGER NOT NULL,
     price REAL NOT NULL,
     bread_type TEXT,
+    is_gift INTEGER DEFAULT 0,
     FOREIGN KEY (order_id) REFERENCES orders(id),
     FOREIGN KEY (product_id) REFERENCES products(id)
   );
@@ -108,63 +121,27 @@ db.exec(`
     key TEXT PRIMARY KEY,
     value TEXT
   );
+
+  CREATE TABLE IF NOT EXISTS offers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    discount_type TEXT CHECK(discount_type IN ('percent', 'fixed')) NOT NULL DEFAULT 'percent',
+    discount_value REAL NOT NULL DEFAULT 0,
+    min_items INTEGER DEFAULT 0,
+    min_subtotal REAL DEFAULT 0,
+    description TEXT,
+    is_active INTEGER DEFAULT 1,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
 `);
 
-// Helper to get local date in YYYY-MM-DD format
-const getLocalDateString = () => {
-  const date = new Date();
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
-
-// Initialize settings if they don't exist
+// Initialize default shift settings if absent
 db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('current_working_shift', ?)").run(getLocalDateString());
 db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('working_shift_status', 'active')").run();
 db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('working_shift_start_time', ?)").run(new Date().toISOString());
 db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('working_shift_end_time', NULL)").run();
 
-// Migration: Add working_shift and discount columns to orders table if they don't exist
-try {
-  const tableInfo = db.prepare("PRAGMA table_info(orders)").all();
-  const hasCol = (name) => tableInfo.some(column => column.name === name);
-  if (!hasCol('working_shift')) {
-    db.prepare("ALTER TABLE orders ADD COLUMN working_shift TEXT").run();
-    console.log("Migration: Added working_shift column to orders table successfully.");
-  }
-  if (!hasCol('subtotal')) {
-    db.prepare("ALTER TABLE orders ADD COLUMN subtotal REAL").run();
-  }
-  if (!hasCol('discount_percent')) {
-    db.prepare("ALTER TABLE orders ADD COLUMN discount_percent REAL DEFAULT 0").run();
-  }
-  if (!hasCol('discount_amount')) {
-    db.prepare("ALTER TABLE orders ADD COLUMN discount_amount REAL DEFAULT 0").run();
-  }
-  if (!hasCol('discount_label')) {
-    db.prepare("ALTER TABLE orders ADD COLUMN discount_label TEXT").run();
-  }
-} catch (err) {
-  console.error("Migration error (adding columns to orders):", err);
-}
-
-// Migration: Add is_active and description columns to products, and is_active to categories
-try {
-  const prodCols = db.prepare("PRAGMA table_info(products)").all();
-  if (!prodCols.some(c => c.name === 'is_active')) {
-    db.prepare("ALTER TABLE products ADD COLUMN is_active INTEGER DEFAULT 1").run();
-  }
-  if (!prodCols.some(c => c.name === 'description')) {
-    db.prepare("ALTER TABLE products ADD COLUMN description TEXT").run();
-  }
-
-  const catCols = db.prepare("PRAGMA table_info(categories)").all();
-  if (!catCols.some(c => c.name === 'is_active')) {
-    db.prepare("ALTER TABLE categories ADD COLUMN is_active INTEGER DEFAULT 1").run();
-  }
-} catch (err) {
-  console.error("Migration error (menu columns):", err);
-}
+// Run idempotent column migrations & default offer seeds
+runMigrations(db);
 
 module.exports = db;

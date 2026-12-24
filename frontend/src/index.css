@@ -2,9 +2,11 @@
 
 @theme {
   --color-fomo-orange: #ff6b00;
-  --color-fomo-orange-hover: #e66000;
-  --color-fomo-dark-bg: #09090b;
-  --color-fomo-card-bg: #18181b;
+  --color-fomo-orange-hover: #e65d00;
+  --color-fomo-amber: #ff9a1f;
+  --color-fomo-dark-bg: #0b0b0f;
+  --color-fomo-card-bg: #14141a;
+  --color-fomo-light-bg: #f7f6f3;
   --color-fomo-zinc-50: #fafafa;
   --color-fomo-zinc-100: #f4f4f5;
   --color-fomo-zinc-800: #27272a;
@@ -13,29 +15,42 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  font-family: 'Inter', 'Noto Sans Arabic', system-ui, sans-serif;
+  font-family: 'Cairo', 'Noto Sans Arabic', system-ui, -apple-system, sans-serif;
   line-height: 1.5;
-  font-weight: 400;
+  font-weight: 500;
   direction: rtl;
-  background-color: white;
-  color: #18181b;
-  transition: background-color 0.3s ease, color 0.3s ease;
+  background-color: var(--color-fomo-light-bg);
+  color: #141417;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.25s ease, color 0.25s ease;
 }
 
 .dark {
   background-color: var(--color-fomo-dark-bg);
-  color: white;
+  color: #fafafa;
 }
 
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+  background-color: var(--color-fomo-light-bg);
 }
 
-/* Custom scrollbar */
+.dark body {
+  background-color: var(--color-fomo-dark-bg);
+}
+
+/* Crisp tabular digits for prices, totals, and counters */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom sleek scrollbar */
 ::-webkit-scrollbar {
-  width: 8px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
@@ -43,66 +58,54 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #d4d4d8;
-  border-radius: 10px;
+  background: rgba(161, 161, 170, 0.4);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 107, 0, 0.65);
 }
 
 .dark ::-webkit-scrollbar-thumb {
-  background: #27272a;
+  background: rgba(63, 63, 70, 0.7);
 }
 
-/* Print Styles */
-@media print {
-  /* Hide the screen-only content without removing it from the document flow */
-  body {
-    visibility: hidden !important;
-    background: white !important;
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Subtle entrance animations */
+@keyframes fomoFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
   }
-
-  /* Show the receipt and ensure it's visible even if parents are hidden */
-  .print-only-container, 
-  .print-only-container *,
-  #receipt-print, 
-  #receipt-print * {
-    visibility: visible !important;
-    display: block !important;
-  }
-
-  /* Reset table display */
-  #receipt-print table { display: table !important; }
-  #receipt-print thead { display: table-header-group !important; }
-  #receipt-print tbody { display: table-row-group !important; }
-  #receipt-print tr { display: table-row !important; }
-  #receipt-print th, #receipt-print td { display: table-cell !important; }
-
-  /* Position the receipt at the top left of the page */
-  .print-only-container {
-    position: absolute !important;
-    left: 0 !important;
-    top: 0 !important;
-    visibility: visible !important;
-    display: block !important;
-  }
-
-  #receipt-print {
-    width: 80mm !important;
-    margin: 0 !important;
-    padding: 10mm !important;
-    background: white !important;
-    color: black !important;
-    box-shadow: none !important;
-  }
-
-  @page {
-    margin: 0;
-    size: 80mm auto;
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
-.print-only-container {
-  position: fixed;
-  left: -10000px;
-  top: 0;
-  width: 80mm;
-  z-index: -9999;
+@keyframes fomoScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-fomo-up {
+  animation: fomoFadeUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.animate-fomo-scale {
+  animation: fomoScaleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }

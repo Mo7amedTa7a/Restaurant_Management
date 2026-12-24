@@ -1,121 +1,227 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import axios from 'axios';
+import { useNavigate, useLocation } from 'react-router-dom';
 import {
   LogOut,
   User,
   LayoutGrid,
   Moon,
   Sun,
-  Settings,
+  SlidersHorizontal,
+  BarChart3,
   ShoppingCart,
   Bell,
   Menu,
-  X
+  X,
+  ShieldCheck,
 } from 'lucide-react';
 import { logout } from '../store/slices/authSlice';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useTheme } from '../context/ThemeContext';
+import { usePermissions } from '../context/PermissionsContext';
+import api from '../services/api';
+import logoImg from '../assets/logo/logo.png';
 
-const MainLayout = ({ children, toggleTheme, isDarkMode, setIsCartOpen, isCartOpen, cartCount }) => {
+const DASHBOARD_TAB_KEYS = [
+  'tabOrders',
+  'tabProducts',
+  'tabOffers',
+  'tabCustomers',
+  'tabRepresentatives',
+  'tabShopHassala',
+  'tabPersonalHassala',
+  'tabSecurity',
+];
+
+const MainLayout = ({ children, setIsCartOpen, isCartOpen, cartCount = 0 }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const dispatch = useDispatch();
-  const user = useSelector(state => state.auth.user);
+  const { isDarkMode, toggleTheme } = useTheme();
+  const { isAdmin, can } = usePermissions();
+  const user = useSelector((state) => state.auth.user);
   const [birthdayCount, setBirthdayCount] = useState(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  const hasAnyDashboardTab = DASHBOARD_TAB_KEYS.some((key) => can(key));
+  const showDashboardNav = can('showDashboard') && hasAnyDashboardTab;
+  const showAnalyticsNav = can('showAnalytics');
+  const showBirthdaysNav = can('showBirthdays') && can('tabCustomers');
+
   useEffect(() => {
+    if (!showBirthdaysNav) return;
+    let active = true;
     const fetchBirthdays = async () => {
       try {
-        const res = await axios.get('http://localhost:5000/api/customers/birthdays');
-        setBirthdayCount(res.data.length);
-      } catch (err) {
-        console.error('Failed to fetch birthdays', err);
+        const res = await api.get('/customers/birthdays');
+        if (active) setBirthdayCount(res.data.length);
+      } catch {
+        // Silently ignore background badge refresh errors
       }
     };
     fetchBirthdays();
     const interval = setInterval(fetchBirthdays, 5 * 60 * 1000);
-    return () => clearInterval(interval);
-  }, []);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [showBirthdaysNav]);
 
-  // Close mobile menu on route change
-  useEffect(() => {
+  const isPosPage = location.pathname === '/';
+  const isDashboardPage = location.pathname === '/dashboard';
+  const isAnalyticsPage = location.pathname === '/analytics';
+  const isAdminPage = location.pathname === '/admin';
+
+  const handleNavigate = (path) => {
     setMobileMenuOpen(false);
-  }, [location.pathname]);
+    navigate(path);
+  };
+
+  const handleLogout = () => {
+    setMobileMenuOpen(false);
+    dispatch(logout());
+    navigate('/login');
+  };
+
+  const navBtnClass = (active) =>
+    `flex items-center gap-2 px-4 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+      active
+        ? 'bg-gradient-to-l from-fomo-orange to-fomo-amber text-white shadow-md shadow-fomo-orange/25'
+        : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white'
+    }`;
+
+  const mobileNavBtnClass = (active) =>
+    `w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-black text-sm transition-all ${
+      active
+        ? 'bg-gradient-to-l from-fomo-orange to-fomo-amber text-white shadow-lg shadow-fomo-orange/25'
+        : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-white/[0.05]'
+    }`;
 
   return (
-    <div className="h-screen bg-white dark:bg-fomo-dark-bg text-zinc-900 dark:text-white font-sans flex flex-col overflow-hidden transition-colors duration-300" dir="rtl">
-
-      {/* Mobile Sidebar Overlay */}
+    <div
+      className="h-screen bg-fomo-light-bg dark:bg-fomo-dark-bg text-zinc-900 dark:text-white flex flex-col overflow-hidden transition-colors duration-250"
+      dir="rtl"
+    >
+      {/* Mobile Drawer */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-[200] md:hidden">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setMobileMenuOpen(false)} />
-          <div className="absolute top-0 right-0 w-72 h-full bg-white dark:bg-fomo-dark-bg shadow-2xl flex flex-col animate-in slide-in-from-right duration-300">
-            {/* Sidebar Header */}
-            <div className="h-16 px-5 flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800">
-              <img src="/src/assets/logo/logo.png" alt="FOMO" className="h-9 object-contain dark:brightness-110" />
-              <button onClick={() => setMobileMenuOpen(false)} className="p-2 text-zinc-400 hover:text-zinc-900 dark:hover:text-white">
-                <X size={22} />
+          <div
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <div className="absolute top-0 right-0 w-72 h-full bg-white dark:bg-fomo-card-bg shadow-2xl flex flex-col border-l border-zinc-200/70 dark:border-white/[0.06]">
+            <div className="h-16 px-5 flex items-center justify-between border-b border-zinc-100 dark:border-white/[0.06]">
+              <img src={logoImg} alt="FOMO" className="h-9 object-contain" />
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="p-2 text-zinc-400 hover:text-zinc-900 dark:hover:text-white rounded-xl"
+              >
+                <X size={20} />
               </button>
             </div>
 
-            {/* Sidebar Nav */}
             <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
               <button
-                onClick={() => navigate('/')}
-                className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-black text-sm transition-all ${location.pathname === '/' ? 'bg-fomo-orange text-white shadow-lg shadow-fomo-orange/20' : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900'}`}
+                type="button"
+                onClick={() => handleNavigate('/')}
+                className={mobileNavBtnClass(isPosPage)}
               >
-                <LayoutGrid size={20} /> كاشير
-              </button>
-              <button
-                onClick={() => navigate('/dashboard?tab=orders')}
-                className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-black text-sm transition-all ${location.pathname === '/dashboard' ? 'bg-fomo-orange text-white shadow-lg shadow-fomo-orange/20' : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900'}`}
-              >
-                <Settings size={20} /> الداشبورد
+                <LayoutGrid size={18} /> شاشة الكاشير
               </button>
 
-              <div className="border-t border-zinc-100 dark:border-zinc-800 my-3" />
+              {showDashboardNav && (
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('/dashboard')}
+                  className={mobileNavBtnClass(isDashboardPage)}
+                >
+                  <SlidersHorizontal size={18} /> {isAdmin ? 'لوحة التحكم' : 'الطلبات'}
+                </button>
+              )}
+
+              {showAnalyticsNav && (
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('/analytics')}
+                  className={mobileNavBtnClass(isAnalyticsPage)}
+                >
+                  <BarChart3 size={18} /> الأرباح والتحليلات
+                </button>
+              )}
+
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('/admin')}
+                  className={mobileNavBtnClass(isAdminPage)}
+                >
+                  <ShieldCheck size={18} /> صلاحيات الكاشير
+                </button>
+              )}
+
+              <div className="border-t border-zinc-100 dark:border-white/[0.06] my-3" />
+
+              {showBirthdaysNav && (
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('/dashboard?tab=customers')}
+                  className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-white/[0.05]"
+                >
+                  <Bell size={18} /> أعياد ميلاد اليوم
+                  {birthdayCount > 0 && (
+                    <span className="mr-auto min-w-5 h-5 px-1.5 bg-rose-500 text-white text-[10px] flex items-center justify-center rounded-full font-black">
+                      {birthdayCount}
+                    </span>
+                  )}
+                </button>
+              )}
+
+              {can('tabSecurity') && (
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('/dashboard?tab=security')}
+                  className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-white/[0.05]"
+                >
+                  <User size={18} /> الأمان والحساب
+                </button>
+              )}
+
+              {!isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('/admin/login')}
+                  className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-black text-sm text-amber-500 bg-amber-500/10 hover:bg-amber-500/15"
+                >
+                  <ShieldCheck size={18} /> دخول الأدمن
+                </button>
+              )}
 
               <button
-                onClick={() => navigate('/dashboard?tab=customers')}
-                className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900 transition-all relative"
-              >
-                <Bell size={20} /> إشعارات أعياد الميلاد
-                {birthdayCount > 0 && (
-                  <span className="mr-auto w-5 h-5 bg-red-500 text-white text-[10px] flex items-center justify-center rounded-full font-bold animate-pulse">
-                    {birthdayCount}
-                  </span>
-                )}
-              </button>
-              <button
-                onClick={() => navigate('/dashboard?tab=security')}
-                className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900 transition-all"
-              >
-                <User size={20} /> الملف الشخصي
-              </button>
-              <button
+                type="button"
                 onClick={toggleTheme}
-                className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900 transition-all"
+                className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-sm text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-white/[0.05]"
               >
-                {isDarkMode ? <Sun size={20} /> : <Moon size={20} />}
-                {isDarkMode ? 'الوضع المضيء' : 'الوضع الليلي'}
+                {isDarkMode ? <Sun size={18} /> : <Moon size={18} />}
+                {isDarkMode ? 'الوضع النهاري' : 'الوضع الليلي'}
               </button>
             </nav>
 
-            {/* Sidebar Footer */}
-            <div className="p-4 border-t border-zinc-100 dark:border-zinc-800">
+            <div className="p-4 border-t border-zinc-100 dark:border-white/[0.06]">
               <div className="flex items-center gap-3 px-3 py-2 mb-3">
-                <div className="w-10 h-10 bg-fomo-orange/10 rounded-full flex items-center justify-center text-fomo-orange">
-                  <User size={20} />
+                <div className="w-10 h-10 bg-fomo-orange/15 rounded-2xl flex items-center justify-center text-fomo-orange font-black">
+                  {(user?.username || 'A')[0].toUpperCase()}
                 </div>
                 <div>
-                  <p className="font-black text-sm">{user?.username || 'المستخدم'}</p>
-                  <p className="text-[11px] text-zinc-500 font-bold">نشط الآن</p>
+                  <p className="font-black text-sm">{user?.full_name || user?.username || 'المستخدم'}</p>
+                  <p className="text-[11px] text-emerald-500 font-bold">
+                    {isAdmin ? 'حساب أدمن' : 'حساب كاشير'}
+                  </p>
                 </div>
               </div>
               <button
-                onClick={() => { dispatch(logout()); navigate('/login'); }}
-                className="w-full flex items-center justify-center gap-2 p-3 rounded-2xl font-black text-sm text-red-500 bg-red-50 dark:bg-red-900/10 hover:bg-red-100 dark:hover:bg-red-900/20 transition-all"
+                type="button"
+                onClick={handleLogout}
+                className="w-full flex items-center justify-center gap-2 p-3 rounded-2xl font-black text-sm text-rose-500 bg-rose-500/10 hover:bg-rose-500/15 transition-all"
               >
                 <LogOut size={18} /> تسجيل الخروج
               </button>
@@ -124,101 +230,177 @@ const MainLayout = ({ children, toggleTheme, isDarkMode, setIsCartOpen, isCartOp
         </div>
       )}
 
-      {/* Header */}
-      <header className="h-14 md:h-16 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between px-3 md:px-6 bg-white/80 dark:bg-fomo-dark-bg/50 backdrop-blur-md shrink-0 z-20">
-        <div className="flex items-center gap-2 md:gap-8 h-full">
-          {/* Mobile Menu Toggle */}
-          <button onClick={() => setMobileMenuOpen(true)} className="md:hidden p-2 text-zinc-500 dark:text-zinc-400 hover:text-fomo-orange transition-colors">
+      {/* Top Glass Header */}
+      <header className="h-15 border-b border-zinc-200/80 dark:border-white/[0.06] flex items-center justify-between px-3 md:px-5 bg-white/85 dark:bg-fomo-card-bg/85 backdrop-blur-xl shrink-0 z-20">
+        <div className="flex items-center gap-3 md:gap-5">
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            className="md:hidden p-2 text-zinc-500 dark:text-zinc-400 hover:text-fomo-orange rounded-xl"
+            aria-label="القائمة"
+          >
             <Menu size={22} />
           </button>
 
-          <div className="h-8 md:h-12 cursor-pointer" onClick={() => navigate('/')}>
-            <img src="/src/assets/logo/logo.png" alt="FOMO" className="h-full object-contain filter dark:brightness-110" />
-          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className="flex items-center gap-2.5 cursor-pointer group"
+          >
+            <img src={logoImg} alt="FOMO" className="h-8 md:h-9 object-contain transition-transform group-hover:scale-105" />
+          </button>
 
-          {/* Desktop Navigation */}
-          <nav className="hidden md:flex items-center gap-6 text-sm font-bold text-zinc-500 dark:text-zinc-400 h-full">
+          {/* Segmented Primary Navigation */}
+          <nav className="hidden md:flex items-center gap-1 bg-zinc-100/90 dark:bg-white/[0.04] p-1 rounded-2xl border border-zinc-200/70 dark:border-white/[0.06]">
             <button
+              type="button"
               onClick={() => navigate('/')}
-              className={`flex items-center gap-2 h-full px-2 transition-colors ${location.pathname === '/' ? 'text-fomo-orange border-b-2 border-fomo-orange' : 'hover:text-fomo-orange'}`}
+              className={navBtnClass(isPosPage)}
             >
-              <LayoutGrid size={18} />
-              <span>كاشير</span>
+              <LayoutGrid size={15} />
+              <span>الكاشير</span>
             </button>
-            <button
-              onClick={() => navigate('/dashboard?tab=orders')}
-              className={`flex items-center gap-2 h-full px-2 transition-colors ${location.pathname === '/dashboard' ? 'text-fomo-orange border-b-2 border-fomo-orange' : 'hover:text-fomo-orange'}`}
-            >
-              <Settings size={18} />
-              <span>الداشبورد</span>
-            </button>
+
+            {showDashboardNav && (
+              <button
+                type="button"
+                onClick={() => navigate('/dashboard')}
+                className={navBtnClass(isDashboardPage)}
+              >
+                <SlidersHorizontal size={15} />
+                <span>{isAdmin ? 'لوحة التحكم' : 'الطلبات'}</span>
+              </button>
+            )}
+
+            {showAnalyticsNav && (
+              <button
+                type="button"
+                onClick={() => navigate('/analytics')}
+                className={navBtnClass(isAnalyticsPage)}
+              >
+                <BarChart3 size={15} />
+                <span>الأرباح والتحليلات</span>
+              </button>
+            )}
+
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => navigate('/admin')}
+                className={navBtnClass(isAdminPage)}
+              >
+                <ShieldCheck size={15} />
+                <span>صلاحيات الكاشير</span>
+              </button>
+            )}
           </nav>
         </div>
 
-        <div className="flex items-center gap-1 md:gap-4">
-          {/* Theme toggle - desktop only */}
+        <div className="flex items-center gap-1.5 md:gap-2">
+          {/* Theme Toggle */}
           <button
+            type="button"
             onClick={toggleTheme}
-            className="hidden md:block p-2 text-zinc-500 dark:text-zinc-400 hover:text-fomo-orange transition-colors"
+            className="hidden md:flex p-2.5 rounded-xl text-zinc-500 dark:text-zinc-400 hover:text-fomo-orange hover:bg-zinc-100 dark:hover:bg-white/[0.05] transition-all cursor-pointer"
+            title={isDarkMode ? 'الوضع النهاري' : 'الوضع الليلي'}
           >
-            {isDarkMode ? <Sun size={22} /> : <Moon size={22} />}
+            {isDarkMode ? <Sun size={18} /> : <Moon size={18} />}
           </button>
 
-          {/* Cart toggle - always visible on POS page */}
-          {location.pathname === '/' && (
+          {/* Birthdays Notification */}
+          {showBirthdaysNav && (
             <button
-              onClick={() => setIsCartOpen(!isCartOpen)}
-              className="relative p-2 text-zinc-500 dark:text-zinc-400 hover:text-fomo-orange transition-colors"
+              type="button"
+              onClick={() => navigate('/dashboard?tab=customers')}
+              className="hidden md:flex relative p-2.5 rounded-xl text-zinc-500 dark:text-zinc-400 hover:text-fomo-orange hover:bg-zinc-100 dark:hover:bg-white/[0.05] transition-all cursor-pointer"
+              title="أعياد ميلاد اليوم"
             >
-              <ShoppingCart size={20} />
+              <Bell size={18} />
+              {birthdayCount > 0 && (
+                <span className="absolute top-1 right-1 min-w-4 h-4 px-1 bg-rose-500 text-white text-[10px] flex items-center justify-center rounded-full font-black animate-pulse">
+                  {birthdayCount}
+                </span>
+              )}
+            </button>
+          )}
+
+          {/* Cart Toggle on POS */}
+          {isPosPage && setIsCartOpen && (
+            <button
+              type="button"
+              onClick={() => setIsCartOpen(!isCartOpen)}
+              className={`relative flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black transition-all cursor-pointer border ${
+                isCartOpen
+                  ? 'bg-fomo-orange/10 border-fomo-orange/30 text-fomo-orange'
+                  : 'bg-zinc-100 dark:bg-white/[0.05] border-transparent text-zinc-600 dark:text-zinc-300 hover:border-fomo-orange/30'
+              }`}
+            >
+              <ShoppingCart size={16} />
+              <span className="hidden sm:inline">السلة</span>
               {cartCount > 0 && (
-                <span className="absolute top-0 right-0 w-4 h-4 bg-fomo-orange text-white text-[10px] flex items-center justify-center rounded-full font-bold">
+                <span className="min-w-5 h-5 px-1.5 bg-fomo-orange text-white text-[11px] flex items-center justify-center rounded-full font-black tabular-nums">
                   {cartCount}
                 </span>
               )}
             </button>
           )}
 
-          {/* Birthday & Profile - desktop only */}
+          {/* Quick Admin Switch for Cashier Session */}
+          {!isAdmin && (
+            <button
+              type="button"
+              onClick={() => navigate('/admin/login')}
+              className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/25 text-amber-600 dark:text-amber-400 text-xs font-black transition-all cursor-pointer"
+              title="تسجيل دخول الأدمن"
+            >
+              <ShieldCheck size={15} />
+              <span>دخول الأدمن</span>
+            </button>
+          )}
+
+          {/* User Chip */}
           <button
-            onClick={() => navigate('/dashboard?tab=customers')}
-            className="hidden md:block relative p-2 text-zinc-500 dark:text-zinc-400 hover:text-fomo-orange transition-colors"
+            type="button"
+            onClick={() => {
+              if (isAdmin) navigate('/admin');
+              else if (can('tabSecurity')) navigate('/dashboard?tab=security');
+            }}
+            className={`hidden md:flex items-center gap-2 pr-1.5 pl-3 py-1 rounded-2xl bg-zinc-100/80 dark:bg-white/[0.04] border border-zinc-200/70 dark:border-white/[0.06] transition-all ${
+              isAdmin || can('tabSecurity') ? 'hover:border-fomo-orange/40 cursor-pointer' : 'cursor-default'
+            }`}
+            title={isAdmin ? 'لوحة تحكم الأدمن والصلاحيات' : user?.username}
           >
-            <Bell size={22} />
-            {birthdayCount > 0 && (
-              <span className="absolute top-0 right-0 w-4 h-4 bg-red-500 text-white text-[10px] flex items-center justify-center rounded-full font-bold animate-pulse">
-                {birthdayCount}
+            <span
+              className={`w-7 h-7 rounded-xl flex items-center justify-center text-xs font-black ${
+                isAdmin ? 'bg-amber-500/20 text-amber-500' : 'bg-fomo-orange/15 text-fomo-orange'
+              }`}
+            >
+              {(user?.username || 'A')[0].toUpperCase()}
+            </span>
+            <div className="text-right leading-tight">
+              <span className="block text-xs font-black text-zinc-700 dark:text-zinc-200">
+                {user?.username || 'user'}
               </span>
-            )}
+              <span className="block text-[9px] font-bold text-zinc-400">
+                {isAdmin ? 'أدمن' : 'كاشير'}
+              </span>
+            </div>
           </button>
+
+          {/* Logout */}
           <button
-            onClick={() => navigate('/dashboard?tab=security')}
-            className={`hidden md:block p-2 transition-colors ${location.search.includes('tab=security') ? 'text-fomo-orange' : 'text-zinc-500 dark:text-zinc-400 hover:text-fomo-orange'}`}
+            type="button"
+            onClick={handleLogout}
+            className="hidden md:flex p-2.5 rounded-xl text-zinc-400 hover:text-rose-500 hover:bg-rose-500/10 transition-all cursor-pointer"
+            title="تسجيل الخروج"
           >
-            <User size={22} />
-          </button>
-          <button onClick={() => { dispatch(logout()); navigate('/login'); }} className="hidden md:block p-2 text-zinc-500 dark:text-zinc-400 hover:text-red-500 transition-colors">
-            <LogOut size={22} />
+            <LogOut size={18} />
           </button>
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="flex-1 flex overflow-hidden min-h-0">
-        {children}
-      </main>
-
-      {/* Footer - hidden on mobile */}
-      <footer className="hidden md:flex h-12 bg-white dark:bg-fomo-dark-bg border-t border-zinc-200 dark:border-zinc-800 px-4 md:px-8 items-center justify-between text-[10px] text-zinc-500 shrink-0 z-10 transition-colors duration-300">
-        <div className="flex items-center gap-6">
-          <span className="cursor-pointer hover:text-fomo-orange transition-colors">سياسة الخصوصية</span>
-          <span className="cursor-pointer hover:text-fomo-orange transition-colors">الشروط والأحكام</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="font-black text-zinc-900 dark:text-white text-xs">FOMO</span>
-          <span>© 2026 FOMO Fast Food</span>
-        </div>
-      </footer>
+      {/* Main Workspace */}
+      <main className="flex-1 flex overflow-hidden min-h-0">{children}</main>
     </div>
   );
 };

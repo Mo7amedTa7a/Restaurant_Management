@@ -1,8 +1,30 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
-const { spawn } = require('child_process');
-const path = require('path');
+const { printReceipt } = require('../services/printerService');
+
+function normalizeDiscountFields({ items, subtotal, discount_type, discount_percent, discount_amount, discount_label }) {
+  const computedSubtotal =
+    typeof subtotal === 'number' && !Number.isNaN(subtotal)
+      ? subtotal
+      : (items || []).reduce((sum, item) => sum + (Number(item.price) * Number(item.quantity)), 0);
+  const safeDiscountType = discount_type === 'fixed' ? 'fixed' : 'percent';
+  const safeDiscountPercent = safeDiscountType === 'percent' ? (Number(discount_percent) || 0) : 0;
+  const safeDiscountAmount =
+    typeof discount_amount === 'number' && !Number.isNaN(discount_amount)
+      ? discount_amount
+      : (safeDiscountType === 'percent'
+        ? Number(((computedSubtotal * safeDiscountPercent) / 100).toFixed(2))
+        : 0);
+
+  return {
+    computedSubtotal,
+    safeDiscountType,
+    safeDiscountPercent,
+    safeDiscountAmount,
+    safeDiscountLabel: discount_label || null,
+  };
+}
 
 
 // Get next order ID
@@ -16,15 +38,6 @@ router.get('/next-id', (req, res) => {
     res.status(500).json({ error: 'Failed to get next ID' });
   }
 });
-
-// Helper to get local date in YYYY-MM-DD format
-const getLocalDateString = () => {
-  const date = new Date();
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
 
 // Get current working shift status (Declared above dynamic parameterized /:id routes to prevent collision)
 router.get('/working-shift', (req, res) => {
@@ -99,26 +112,19 @@ router.post('/', (req, res) => {
     user_id,
     items,
     total_amount,
-    subtotal,
-    discount_percent,
-    discount_amount,
-    discount_label,
     payment_method,
     customer_name,
     customer_phone,
     customer_birthday
   } = req.body;
 
-  const computedSubtotal =
-    typeof subtotal === 'number' && !Number.isNaN(subtotal)
-      ? subtotal
-      : (items || []).reduce((sum, item) => sum + (Number(item.price) * Number(item.quantity)), 0);
-  const safeDiscountPercent = Number(discount_percent) || 0;
-  const safeDiscountAmount =
-    typeof discount_amount === 'number' && !Number.isNaN(discount_amount)
-      ? discount_amount
-      : Number(((computedSubtotal * safeDiscountPercent) / 100).toFixed(2));
-  const safeDiscountLabel = discount_label || null;
+  const {
+    computedSubtotal,
+    safeDiscountType,
+    safeDiscountPercent,
+    safeDiscountAmount,
+    safeDiscountLabel
+  } = normalizeDiscountFields(req.body);
 
   const transaction = db.transaction(() => {
     // Determine active working shift and status
@@ -135,14 +141,15 @@ router.post('/', (req, res) => {
 
     const orderStmt = db.prepare(`
       INSERT INTO orders (
-        user_id, subtotal, discount_percent, discount_amount, discount_label,
+        user_id, subtotal, discount_type, discount_percent, discount_amount, discount_label,
         total_amount, payment_method, customer_name, customer_phone, customer_birthday, working_shift
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     const orderInfo = orderStmt.run(
       user_id,
       computedSubtotal,
+      safeDiscountType,
       safeDiscountPercent,
       safeDiscountAmount,
       safeDiscountLabel,
@@ -156,12 +163,12 @@ router.post('/', (req, res) => {
     const orderId = orderInfo.lastInsertRowid;
 
     const itemStmt = db.prepare(`
-      INSERT INTO order_items (order_id, product_id, quantity, price, bread_type) 
-      VALUES (?, ?, ?, ?, ?)
+      INSERT INTO order_items (order_id, product_id, quantity, price, bread_type, is_gift) 
+      VALUES (?, ?, ?, ?, ?, ?)
     `);
 
     for (const item of items) {
-      itemStmt.run(orderId, item.product_id, item.quantity, item.price, item.bread_type || null);
+      itemStmt.run(orderId, item.product_id, item.quantity, item.price, item.bread_type || null, item.is_gift ? 1 : 0);
     }
 
     return orderId;
@@ -194,7 +201,9 @@ router.get('/', (req, res) => {
           order_items.quantity,
           order_items.price,
           order_items.bread_type,
-          products.name as product_name
+          COALESCE(order_items.is_gift, 0) as is_gift,
+          products.name as product_name,
+          COALESCE(products.is_active, 1) as product_is_active
         FROM order_items
 
         LEFT JOIN products ON order_items.product_id = products.id
@@ -220,36 +229,30 @@ router.put('/:id', (req, res) => {
   const {
     items,
     total_amount,
-    subtotal,
-    discount_percent,
-    discount_amount,
-    discount_label,
     customer_name,
     customer_phone,
     customer_birthday
   } = req.body;
 
-  const computedSubtotal =
-    typeof subtotal === 'number' && !Number.isNaN(subtotal)
-      ? subtotal
-      : (items || []).reduce((sum, item) => sum + (Number(item.price) * Number(item.quantity)), 0);
-  const safeDiscountPercent = Number(discount_percent) || 0;
-  const safeDiscountAmount =
-    typeof discount_amount === 'number' && !Number.isNaN(discount_amount)
-      ? discount_amount
-      : Number(((computedSubtotal * safeDiscountPercent) / 100).toFixed(2));
-  const safeDiscountLabel = discount_label || null;
+  const {
+    computedSubtotal,
+    safeDiscountType,
+    safeDiscountPercent,
+    safeDiscountAmount,
+    safeDiscountLabel
+  } = normalizeDiscountFields(req.body);
 
   const transaction = db.transaction(() => {
     // 1. Update order metadata
     const updateOrderStmt = db.prepare(`
       UPDATE orders 
-      SET subtotal = ?, discount_percent = ?, discount_amount = ?, discount_label = ?,
+      SET subtotal = ?, discount_type = ?, discount_percent = ?, discount_amount = ?, discount_label = ?,
           total_amount = ?, customer_name = ?, customer_phone = ?, customer_birthday = ?
       WHERE id = ?
     `);
     updateOrderStmt.run(
       computedSubtotal,
+      safeDiscountType,
       safeDiscountPercent,
       safeDiscountAmount,
       safeDiscountLabel,
@@ -265,12 +268,12 @@ router.put('/:id', (req, res) => {
 
     // 3. Insert new items
     const insertItemStmt = db.prepare(`
-      INSERT INTO order_items (order_id, product_id, quantity, price, bread_type) 
-      VALUES (?, ?, ?, ?, ?)
+      INSERT INTO order_items (order_id, product_id, quantity, price, bread_type, is_gift) 
+      VALUES (?, ?, ?, ?, ?, ?)
     `);
 
     for (const item of items) {
-      insertItemStmt.run(id, item.product_id, item.quantity, item.price, item.bread_type || null);
+      insertItemStmt.run(id, item.product_id, item.quantity, item.price, item.bread_type || null, item.is_gift ? 1 : 0);
     }
   });
 
@@ -300,7 +303,7 @@ router.get('/:id', (req, res) => {
     }
 
     const items = db.prepare(`
-      SELECT order_items.*, products.name as product_name
+      SELECT order_items.*, COALESCE(order_items.is_gift, 0) as is_gift, products.name as product_name, COALESCE(products.is_active, 1) as product_is_active
       FROM order_items
       LEFT JOIN products ON order_items.product_id = products.id
       WHERE order_id = ?
@@ -336,44 +339,18 @@ router.delete('/:id', (req, res) => {
   }
 });
 
-// Print receipt via Python bridge
-router.post('/print', (req, res) => {
-  const orderData = req.body;
-
-
-
-  const pythonProcess = spawn('py', [
-    '-3.10',
-    path.join(__dirname, '../print_receipt.py')
-  ]);
-
-  let output = '';
-  let errorOutput = '';
-
-  pythonProcess.stdout.on('data', (data) => {
-    output += data.toString();
-  });
-
-  pythonProcess.stderr.on('data', (data) => {
-    errorOutput += data.toString();
-  });
-
-
-
-  pythonProcess.on('close', (code) => {
-    if (code !== 0) {
-      console.error('Printing failed:', errorOutput);
-      return res.status(500).json({
-        error: 'Printing failed',
-        details: errorOutput || 'Unknown error'
-      });
-    }
+// Print receipt via Python ESC/POS bridge
+router.post('/print', async (req, res) => {
+  try {
+    const output = await printReceipt(req.body);
     res.json({ message: 'Printing completed successfully', output });
-  });
-
-  // Send data via stdin
-  pythonProcess.stdin.write(JSON.stringify(orderData), 'utf8');
-  pythonProcess.stdin.end();
+  } catch (err) {
+    console.error('Printing failed:', err.message);
+    res.status(500).json({
+      error: 'Printing failed',
+      details: err.message || 'Unknown error',
+    });
+  }
 });
 
 module.exports = router;

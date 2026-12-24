@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
+const { getLocalDateString } = require('../utils/date');
 
 // Get all hassala records
 router.get('/', (req, res) => {
@@ -19,16 +20,7 @@ router.get('/', (req, res) => {
 // Get today's or specific date record
 router.get('/today', (req, res) => {
   try {
-    // Default to local date if no date provided
-    const getLocalDate = () => {
-      const date = new Date();
-      const year = date.getFullYear();
-      const month = String(date.getMonth() + 1).padStart(2, '0');
-      const day = String(date.getDate()).padStart(2, '0');
-      return `${year}-${month}-${day}`;
-    };
-
-    const targetDate = req.query.date || getLocalDate();
+    const targetDate = req.query.date || getLocalDateString();
     const row = db.prepare('SELECT * FROM hassala WHERE date = ?').get(targetDate);
     if (row) {
       const items = db.prepare('SELECT * FROM hassala_out_items WHERE hassala_id = ?').all(row.id);

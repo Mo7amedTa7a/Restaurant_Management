@@ -60,7 +60,7 @@ def render_receipt(data, width=512):
     # Header
     y += draw_text_centered("FOMO (Fast Food)", font_large, y)
     y += draw_text_centered("فرع اسيوط الجديدة", font_medium, y)
-    y += draw_text_centered("ت: 01030442397", font_medium, y)
+    y += draw_text_centered("ت: 01030442397 - 01123660182", font_small, y)
     y += draw_line(y)
     
     # Order Info
@@ -92,8 +92,9 @@ def render_receipt(data, width=512):
     for item in data.get('items', []):
         name = item.get('name', 'منتج')
         qty = str(item.get('quantity', 0))
-        total = item.get('price', 0) * item.get('quantity', 0)
-        price_str = f"{total:.1f}"
+        is_gift = bool(item.get('is_gift')) or (float(item.get('price', 0) or 0) == 0)
+        total = float(item.get('price', 0) or 0) * float(item.get('quantity', 0) or 0)
+        price_str = "هدية" if is_gift else f"{total:.1f}"
         
         row_y = y
         draw_column(name, font_small, row_y, col_item, "right")
@@ -107,6 +108,7 @@ def render_receipt(data, width=512):
     
     # Total & Discount breakdown
     total_val = float(data.get('total_amount', 0) or 0)
+    discount_type = (data.get('discount_type') or 'percent').strip().lower()
     discount_pct = float(data.get('discount_percent', 0) or 0)
     discount_amt = float(data.get('discount_amount', 0) or 0)
     discount_label = (data.get('discount_label') or '').strip()
@@ -114,18 +116,22 @@ def render_receipt(data, width=512):
     subtotal_val = float(subtotal_raw) if subtotal_raw is not None else (total_val + discount_amt)
 
     if discount_pct > 0 or discount_amt > 0:
-        pct_str = f"{int(discount_pct)}" if discount_pct.is_integer() else f"{discount_pct:.1f}"
-
         draw_column("قبل الخصم:", font_small, y, col_item, "right")
         draw_column(f"{subtotal_val:.1f} ج.م", font_small, y, col_total, "left")
         y += 35
 
-        draw_column(f"خصم {pct_str}%:", font_small, y, col_item, "right")
+        if discount_type == 'fixed' or discount_pct <= 0:
+            discount_title = "خصم:"
+        else:
+            pct_str = f"{int(discount_pct)}" if discount_pct.is_integer() else f"{discount_pct:.1f}"
+            discount_title = f"خصم {pct_str}%:"
+
+        draw_column(discount_title, font_small, y, col_item, "right")
         draw_column(f"-{discount_amt:.1f} ج.م", font_small, y, col_total, "left")
         y += 35
 
         if discount_label:
-            y += draw_text_rtl(f"نوع الخصم: {discount_label}", font_small, y)
+            y += draw_text_rtl(f"العرض / الخصم: {discount_label}", font_small, y)
 
         y += draw_line(y)
         total_font = font_bold if width <= 400 else font_large

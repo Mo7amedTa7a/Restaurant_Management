@@ -1,91 +1,113 @@
-# FOMO Restaurant Management System & POS
+# FOMO — Restaurant Management & POS System
 
-نظام متكامل لإدارة المطاعم ونقاط البيع (POS)، بالإضافة إلى نظام تتبع مالي متقدم (حصالة).
+نظام متكامل لإدارة مطعم **FOMO Fast Food** ونقطة البيع (POS)، بتصميم حديث، تحليلات أرباح وتشغيل دقيقة، إدارة عروض وخصومات مرنة، ونظام صلاحيات منفصل للأدمن والكاشير.
 
-## 🌟 المميزات (Features)
-- **نقطة البيع (POS)**: واجهة سهلة وسريعة لإنشاء وإدارة الطلبات.
-- **إدارة المنتجات والأصناف**: إضافة، تعديل، وحذف المنتجات والأصناف (Categories).
-- **إدارة العملاء والمندوبين**: تتبع بيانات العملاء ومندوبي التوصيل (Representatives).
-- **نظام الحصالة (Hassala)**: نظام لتتبع الحركات المالية اليومية والمصروفات.
-- **حصالة شخصية (Personal Hassala)**: تتبع مالي مخصص إضافي.
-- **التوثيق والحماية**: نظام تسجيل دخول مبني على (JWT & Bcrypt).
+---
 
-## 🛠 التقنيات المستخدمة (Tech Stack)
+## المميزات الرئيسية
 
-### الواجهة الأمامية (Frontend)
-- **React.js** (عبر Vite)
-- **Redux Toolkit** (لإدارة الحالة State Management)
-- **React Router** (للتنقل بين الصفحات)
-- **Tailwind CSS v4** (لتنسيق الواجهات)
-- **Lucide React** (للأيقونات)
-- **Axios** (للتعامل مع الـ API)
+- **شاشة الكاشير (POS):**
+  - كروت موحّدة لكل صنف تجمع خيارَي **`سادة`** و **`موتزاريلا`** في كارت واحد سريع.
+  - شريط أقسام رأسي على اليمين لتوسيع مساحة عرض الأصناف، واختيار نوع العيش (`سوري` / `فينو` / `شامي`).
+  - عروض وخصومات مرنة (`%` أو مبلغ ثابت `ج.م`) وإمكانية جعل أي قطعة **هدية مجانية**.
+  - طباعة فواتير حرارية تفصيلية (ESC/POS) عبر `backend/print_receipt.py`.
+- **الأرباح وتحليلات المطعم (`/analytics`):**
+  - معادلة ربح وتكلفة دقيقة لكل صنف (المكسب الصافي + مخصص الهالك والزيت والتغليف + تكلفة الخامات) مع إمكانية تعديل المعادلة في أي وقت.
+  - متابعة استرداد رأس مال الخامات التشغيلية منذ تاريخ الافتتاح (`2026-12-19`).
+  - تقارير يومية، أسبوعية (السبت ← الجمعة)، شهرية، سنوية، ومنذ بداية التشغيل.
+  - مؤشرات تشغيلية: عدد الأوردرات ومتوسطها اليومي، أعلى 5 أصناف مبيعاً، ساعات الذروة، أداء أيام الأسبوع، توزيع أنواع العيش، العملاء المتكررين (VIP)، والأصناف الأقل مبيعاً.
+- **بوابة الأدمن وصلاحيات الكاشير (`/admin/login` و `/admin`):**
+  - صفحة دخول مخصصة للأدمن منفصلة عن دخول الكاشير.
+  - تحكم فوري في إظهار أو إخفاء أي صفحة أو تبويب أو صلاحية (تعديل/حذف الطلب، إعادة الطباعة، إدارة الشفت، عرض الأسعار، تطبيق الخصومات) لحسابات الكاشير، مع قوالب جاهزة وإدارة حسابات الكاشير.
+- **لوحة التحكم الشاملة (`/dashboard`):**
+  - إدارة الطلبات والشفتات، المنيو والأصناف، العروض والخصومات، قاعدة العملاء (مع أعياد الميلاد وتصدير جهات الاتصال `.vcf` و `.csv` لواتساب و Google Contacts)، المناديب، حصالة المحل، وحصالة التوفير.
 
-### الواجهة الخلفية (Backend)
-- **Node.js & Express.js**
-- **SQLite3** (قاعدة البيانات باستخدام `better-sqlite3`)
-- **Bcrypt.js & JSON Web Tokens (JWT)** (للتشفير والتوثيق)
-- **Cors & Dotenv**
+---
 
-## 📂 هيكل المشروع (Project Structure)
+## التقنيات المستخدمة
+
+| الجزء | التقنيات |
+|---|---|
+| **Backend** | Node.js, Express 5, SQLite (`better-sqlite3`), JWT, Bcrypt, Python (`print_receipt.py`) |
+| **Frontend** | React 19, Vite 8, Redux Toolkit, React Router 7, Tailwind CSS v4, Axios, Lucide Icons |
+
+---
+
+## هيكل المشروع
+
 ```text
-FOMO/
-├── backend/               # الخادم وقواعد البيانات
-│   ├── routes/            # مسارات الـ API (Auth, Products, Orders, Hassala, ...)
-│   ├── index.js           # نقطة البداية للخادم
-│   ├── db.js              # إعدادات قاعدة البيانات SQLite
-│   └── package.json       # مكاتب الـ Backend
-├── frontend/              # واجهة المستخدم
-│   ├── src/
-│   │   ├── components/    # مكونات React القابلة لإعادة الاستخدام
-│   │   ├── pages/         # صفحات التطبيق (Dashboard, POS, ...)
-│   │   ├── store/         # إعدادات Redux Slices
-│   │   ├── layouts/       # تخطيط الصفحات (Layouts)
-│   │   ├── context/       # الـ Context API إن وجد
-│   │   ├── App.jsx        
-│   │   └── main.jsx       
-│   └── package.json       # مكاتب الـ Frontend
-├── package.json           # مكاتب المشروع الرئيسي (Concurrently)
-└── .gitignore             
+Restaurant_Management/
+├── backend/
+│   ├── config/          # ترحيلات قاعدة البيانات والإعدادات الافتراضية (migrations.js)
+│   ├── middleware/      # حماية JWT وصلاحيات الأدمن ومعالجة الأخطاء
+│   ├── routes/          # مسارات API (auth, permissions, analytics, orders, products, categories, offers, customers, representatives, hassala, personal_hassala)
+│   ├── services/        # خدمة الطباعة الحرارية (printerService.js)
+│   ├── utils/           # أدوات التاريخ المحلي
+│   ├── db.js            # اتصال SQLite وتعريف الجداول
+│   ├── index.js         # نقطة تشغيل السيرفر (Port 5000)
+│   ├── menuData.js      # بيانات المنيو الرسمي
+│   ├── seed.js          # تهيئة قاعدة بيانات جديدة بالمنيو الكامل
+│   ├── print_receipt.py # سكربت الطابعة الحرارية
+│   └── .gitignore
+└── frontend/
+    ├── public/          # أيقونة الموقع (favicon.svg)
+    ├── src/
+    │   ├── components/ui/   # مكونات واجهة موحدة (Modal, StatCard, EmptyState, LoadingState)
+    │   ├── constants/       # ثوابت صلاحيات الكاشير الافتراضية
+    │   ├── context/         # ThemeContext, AlertContext, PermissionsContext
+    │   ├── features/        # وحدات معزولة لكل ميزة (pos, orders, analytics, admin, products, offers, customers, representatives, hassala, security)
+    │   ├── layouts/         # التخطيط والشريط العلوي (MainLayout)
+    │   ├── pages/           # نقاط المسارات
+    │   ├── services/        # عميل Axios مع معالجة انتهاء الجلسة (api.js)
+    │   ├── store/           # Redux Toolkit (authSlice, cartSlice)
+    │   └── utils/           # التنسيقات وتصدير جهات الاتصال
+    └── .gitignore
 ```
 
-## 🚀 كيفية التشغيل (Getting Started)
+---
 
-### المتطلبات المسبقة:
-- [Node.js](https://nodejs.org/) (إصدار حديث)
+## التثبيت والتشغيل
 
-### 1️⃣ التثبيت (Installation)
-قم بتثبيت الحزم الأساسية في المجلد الرئيسي، وكذلك في مجلدي `backend` و `frontend`:
+### 1. تشغيل الـ Backend
 ```bash
-# في المجلد الرئيسي (Root)
-npm install
-
-# في مجلد backend
 cd backend
 npm install
-
-# في مجلد frontend
-cd ../frontend
-npm install
+npm start
 ```
+يعمل السيرفر افتراضياً على `http://localhost:5000` (ويتم تطبيق الترحيلات وإعدادات البداية تلقائياً عند التشغيل).
 
-### 2️⃣ التشغيل (Running the Project)
-يوفر المشروع أوامر تشغيل مبسطة باستخدام `concurrently` لتشغيل الواجهتين الأمامية والخلفية معاً بضغطة زر.
-
-من **المجلد الرئيسي (Root)**، قم بتشغيل:
+### 2. تشغيل الـ Frontend
 ```bash
+cd frontend
+npm install
 npm run dev
 ```
-سيتم تشغيل:
-- **Backend**: يعمل على المنفذ (Port 5000 أو حسب ملف الـ .env)
-- **Frontend**: يعمل من خلال Vite.
+تعمل الواجهة على `http://localhost:5173`.
 
-*ملاحظة: يمكنك تشغيل كل جزء بشكل منفصل باستخدام:*
-- `npm run dev:backend`
-- `npm run dev:frontend`
+### أوامر إضافية للفرونت إند
+```bash
+cd frontend
+npm run lint   # فحص جودة الكود (ESLint)
+npm run build  # بناء نسخة الإنتاج (Vite)
+```
 
-## 📡 أهم نقاط النهاية للـ API (Endpoints)
-- `/api/auth`: تسجيل الدخول وإدارة المستخدمين.
-- `/api/products` & `/api/categories`: إدارة المنيو والمنتجات.
-- `/api/orders`: إدارة الطلبات.
-- `/api/customers` & `/api/representatives`: إدارة الأشخاص.
-- `/api/hassala` & `/api/personal-hassala`: التتبع المالي اليومي.
+---
+
+## مسارات الدخول الافتراضية
+
+| البوابة | المسار | الحساب الافتراضي |
+|---|---|---|
+| **دخول الكاشير** | `/login` | `cashier` / `123456` |
+| **دخول الأدمن** | `/admin/login` | `admin` / `admin123` |
+
+> يُنصح بتغيير كلمات المرور من لوحة تحكم الأدمن (`/admin`) وتبويب الأمان بعد أول تشغيل.
+
+---
+
+## أبرز مسارات الـ API
+
+- `POST /api/auth/login` و `POST /api/auth/admin-login` — تسجيل دخول الكاشير والأدمن.
+- `GET/POST/PUT/DELETE /api/auth/users` — إدارة حسابات الكاشير (للأدمن فقط).
+- `GET/PUT /api/permissions` — قراءة وتعديل صلاحيات الإظهار والإخفاء للكاشير.
+- `GET /api/analytics/summary` و `GET/PUT /api/analytics/settings` — تقارير الأرباح والتحليلات وإعدادات المعادلة.
+- `/api/products`, `/api/categories`, `/api/offers`, `/api/orders`, `/api/customers`, `/api/representatives`, `/api/hassala`, `/api/personal-hassala`.

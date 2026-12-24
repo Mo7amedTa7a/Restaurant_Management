@@ -6,7 +6,7 @@
 const ARABIC_INDIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
 const EXTENDED_ARABIC_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
 
-export const toWesternDigits = (value = '') =>
+const toWesternDigits = (value = '') =>
   String(value)
     .replace(/[٠-٩]/g, (d) => String(ARABIC_INDIC_DIGITS.indexOf(d)))
     .replace(/[۰-۹]/g, (d) => String(EXTENDED_ARABIC_DIGITS.indexOf(d)));
@@ -15,7 +15,7 @@ export const toWesternDigits = (value = '') =>
  * Normalizes a phone number into international E.164 format (defaults to Egypt +20).
  * Returns null if the phone number is empty or invalid.
  */
-export const normalizePhone = (rawPhone) => {
+const normalizePhone = (rawPhone) => {
   if (!rawPhone) return null;
 
   const trimmed = toWesternDigits(rawPhone).trim();
